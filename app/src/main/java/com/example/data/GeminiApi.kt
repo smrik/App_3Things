@@ -90,7 +90,11 @@ object GeminiApi {
         )
         
         try {
-            val response = service.generateContent(BuildConfig.GEMINI_API_KEY, request)
+            val apiKey = BuildConfig.GEMINI_API_KEY
+            if (apiKey.isBlank() || apiKey == "MY_GEMINI_API_KEY") {
+                return "[]"
+            }
+            val response = service.generateContent(apiKey, request)
             return response.candidates?.firstOrNull()?.content?.parts?.firstOrNull()?.text ?: "[]"
         } catch (e: Exception) {
             e.printStackTrace()

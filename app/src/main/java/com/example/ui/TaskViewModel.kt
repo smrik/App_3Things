@@ -29,6 +29,16 @@ class TaskViewModel(application: Application) : AndroidViewModel(application) {
     private val _confettiTrigger = MutableStateFlow(0)
     val confettiTrigger: StateFlow<Int> = _confettiTrigger.asStateFlow()
 
+    // Last deleted/completed task for Undo snackbars
+    private var lastActionTask: Task? = null
+    private var lastActionType: String? = null // "delete", "complete", "demote"
+    private val _undoMessageEvent = MutableSharedFlow<String>()
+    val undoMessageEvent: SharedFlow<String> = _undoMessageEvent.asSharedFlow()
+
+    // Yesterday's incomplete tasks count for morning kickoff
+    private val _yesterdayIncompleteTasks = MutableStateFlow<List<Task>>(emptyList())
+    val yesterdayIncompleteTasks: StateFlow<List<Task>> = _yesterdayIncompleteTasks.asStateFlow()
+
     init {
         val database = AppDatabase.getDatabase(application)
         val taskDao = database.taskDao()
@@ -66,6 +76,46 @@ class TaskViewModel(application: Application) : AndroidViewModel(application) {
                 com.example.AppNotifier.updateNotificationAndWidget(application, tasks)
             }
         }
+
+        checkYesterdayIncompleteTasks()
+    }
+
+    private fun checkYesterdayIncompleteTasks() {
+        viewModelScope.launch {
+            val sdf = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault())
+            val cal = Calendar.getInstance()
+            cal.add(Calendar.DAY_OF_YEAR, -1)
+            val yesterdayStr = sdf.format(cal.time)
+            val tasks = repository.getFocusTasksByDateNow(yesterdayStr)
+            _yesterdayIncompleteTasks.value = tasks.filter { !it.isCompleted }
+        }
+    }
+
+    fun rolloverYesterdayTasks() {
+        val incomplete = _yesterdayIncompleteTasks.value
+        if (incomplete.isEmpty()) return
+        viewModelScope.launch {
+            val todayStr = getCurrentDateString()
+            val currentTodayFocus = repository.getFocusTasksByDateNow(todayStr)
+            var activeSlots = currentTodayFocus.mapNotNull { it.focusSlot }.toMutableSet()
+            
+            for (task in incomplete) {
+                val nextSlot = listOf(1, 2, 3).firstOrNull { it !in activeSlots }
+                if (nextSlot != null) {
+                    activeSlots.add(nextSlot)
+                    repository.update(task.copy(targetDate = todayStr, focusSlot = nextSlot, isFocus = true))
+                } else {
+                    // Send remainder to backlog
+                    repository.update(task.copy(isFocus = false, focusSlot = null, targetDate = null))
+                }
+            }
+            _yesterdayIncompleteTasks.value = emptyList()
+            _undoMessageEvent.emit("Yesterday's tasks rolled over")
+        }
+    }
+
+    fun dismissRollover() {
+        _yesterdayIncompleteTasks.value = emptyList()
     }
 
     // Helper: Find open slot (1, 2, or 3)
@@ -161,6 +211,8 @@ class TaskViewModel(application: Application) : AndroidViewModel(application) {
 
     // Demote a focus task back to backlog
     fun demoteTask(task: Task) {
+        lastActionTask = task
+        lastActionType = "demote"
         viewModelScope.launch {
             repository.update(
                 task.copy(
@@ -168,6 +220,7 @@ class TaskViewModel(application: Application) : AndroidViewModel(application) {
                     focusSlot = null
                 )
             )
+            _undoMessageEvent.emit("Moved \"${task.title}\" to backlog")
         }
     }
 
@@ -184,14 +237,39 @@ class TaskViewModel(application: Application) : AndroidViewModel(application) {
             // Trigger confetti burst celebration when completing
             if (newState) {
                 _confettiTrigger.value += 1
+                lastActionTask = task
+                lastActionType = "complete"
+                _undoMessageEvent.emit("Completed \"${task.title}\"")
             }
         }
     }
 
     // Delete a task entirely
     fun deleteTask(task: Task) {
+        lastActionTask = task
+        lastActionType = "delete"
         viewModelScope.launch {
             repository.delete(task)
+            _undoMessageEvent.emit("Deleted \"${task.title}\"")
+        }
+    }
+
+    // Undo last action (delete, complete, or demote)
+    fun undoLastAction() {
+        val task = lastActionTask ?: return
+        val type = lastActionType ?: return
+        viewModelScope.launch {
+            when (type) {
+                "delete" -> repository.insert(task)
+                "complete" -> {
+                    repository.update(task.copy(isCompleted = false, dateCompleted = null))
+                }
+                "demote" -> {
+                    repository.update(task)
+                }
+            }
+            lastActionTask = null
+            lastActionType = null
         }
     }
 
@@ -305,6 +383,32 @@ class TaskViewModel(application: Application) : AndroidViewModel(application) {
             val updatedTask = task.copy(subtasks = subtasksJson)
             repository.update(updatedTask)
             _generatingTasks.value -= task.id
+        }
+    }
+
+    fun toggleSubtask(task: Task, subtaskText: String) {
+        viewModelScope.launch {
+            try {
+                // Subtasks stored as JSON string with completed state prefix or array
+                // If it starts with [DONE], toggle it
+                val array = org.json.JSONArray(task.subtasks)
+                val newArray = org.json.JSONArray()
+                for (i in 0 until array.length()) {
+                    val item = array.getString(i)
+                    if (item == subtaskText) {
+                        if (item.startsWith("✓ ")) {
+                            newArray.put(item.removePrefix("✓ "))
+                        } else {
+                            newArray.put("✓ $item")
+                        }
+                    } else {
+                        newArray.put(item)
+                    }
+                }
+                repository.update(task.copy(subtasks = newArray.toString()))
+            } catch (e: Exception) {
+                e.printStackTrace()
+            }
         }
     }
 }
