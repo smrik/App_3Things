@@ -1,0 +1,6 @@
+{
+  "name": "3 Things",
+  "description": "A minimalist productivity tool that eliminates overwhelm by restricting daily focus to exactly three primary tasks.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
