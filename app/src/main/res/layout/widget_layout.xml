@@ -3,51 +3,332 @@
     android:id="@+id/widget_container"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@android:color/transparent"
-    android:orientation="vertical">
+    android:background="@drawable/widget_background"
+    android:orientation="vertical"
+    android:padding="@dimen/widget_padding">
 
+    <!-- Header Area -->
     <LinearLayout
+        android:id="@+id/widget_header_row"
         android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:background="#121212"
-        android:orientation="vertical"
-        android:padding="16dp">
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
 
-        <TextView
-            android:id="@+id/widget_title"
+        <LinearLayout
+            android:id="@+id/widget_title_block"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:clickable="true"
+            android:focusable="true"
+            android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/widget_eyebrow"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="3 THINGS"
+                android:textColor="@color/widget_muted"
+                android:textSize="11sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/widget_title"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="1dp"
+                android:text="Today"
+                android:textColor="@color/widget_charcoal"
+                android:textSize="18sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+
+        <!-- Status badge / All done -->
+        <LinearLayout
+            android:id="@+id/widget_status_badge"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="3 Things"
-            android:textColor="#D0BCFF"
+            android:layout_marginEnd="6dp"
+            android:background="@drawable/widget_status_pill"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingHorizontal="8dp"
+            android:paddingVertical="3dp"
+            android:visibility="gone">
+
+            <ImageView
+                android:id="@+id/widget_status_icon"
+                android:layout_width="12dp"
+                android:layout_height="12dp"
+                android:layout_marginEnd="4dp"
+                android:contentDescription="@null"
+                android:src="@drawable/ic_widget_check" />
+
+            <TextView
+                android:id="@+id/widget_status_text"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="All done! 🎉"
+                android:textColor="@color/widget_accent"
+                android:textSize="11.5sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+
+        <!-- Quick Add '+' Button (48x48dp touch target) -->
+        <FrameLayout
+            android:id="@+id/widget_add_btn"
+            android:layout_width="@dimen/widget_touch_target"
+            android:layout_height="@dimen/widget_touch_target"
+            android:background="@drawable/widget_row_ripple"
+            android:clickable="true"
+            android:contentDescription="Open app to add task"
+            android:focusable="true">
+
+            <ImageView
+                android:layout_width="22dp"
+                android:layout_height="22dp"
+                android:layout_gravity="center"
+                android:contentDescription="@null"
+                android:src="@drawable/ic_widget_add" />
+        </FrameLayout>
+    </LinearLayout>
+
+    <!-- Priority Tasks List Card -->
+    <LinearLayout
+        android:id="@+id/widget_list_card"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_marginTop="8dp"
+        android:layout_weight="1"
+        android:background="@drawable/widget_surface_card"
+        android:orientation="vertical">
+
+        <!-- Priority 1 Row -->
+        <LinearLayout
+            android:id="@+id/widget_row_1"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:background="@drawable/widget_row_ripple"
+            android:clickable="true"
+            android:focusable="true"
+            android:gravity="center_vertical"
+            android:minHeight="@dimen/widget_row_min_height"
+            android:orientation="horizontal"
+            android:paddingHorizontal="14dp"
+            android:paddingVertical="8dp">
+
+            <ImageView
+                android:id="@+id/widget_check_1"
+                android:layout_width="22dp"
+                android:layout_height="22dp"
+                android:contentDescription="@null"
+                android:src="@drawable/widget_checkbox_unchecked" />
+
+            <TextView
+                android:id="@+id/widget_badge_1"
+                android:layout_width="24dp"
+                android:layout_height="24dp"
+                android:layout_marginStart="10dp"
+                android:background="@drawable/widget_badge_p1"
+                android:gravity="center"
+                android:text="1"
+                android:textColor="@color/widget_accent"
+                android:textSize="12sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/widget_text_1"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="12dp"
+                android:layout_weight="1"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:text="Add your top priority"
+                android:textColor="@color/widget_charcoal"
+                android:textSize="16sp"
+                android:textStyle="bold" />
+
+            <ImageView
+                android:id="@+id/widget_affordance_1"
+                android:layout_width="16dp"
+                android:layout_height="16dp"
+                android:layout_marginStart="6dp"
+                android:contentDescription="@null"
+                android:src="@drawable/ic_widget_chevron" />
+        </LinearLayout>
+
+        <FrameLayout
+            android:id="@+id/widget_divider_1"
+            android:layout_width="match_parent"
+            android:layout_height="1dp"
+            android:background="@color/widget_border" />
+
+        <!-- Priority 2 Row -->
+        <LinearLayout
+            android:id="@+id/widget_row_2"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:background="@drawable/widget_row_ripple"
+            android:clickable="true"
+            android:focusable="true"
+            android:gravity="center_vertical"
+            android:minHeight="@dimen/widget_row_min_height"
+            android:orientation="horizontal"
+            android:paddingHorizontal="14dp"
+            android:paddingVertical="8dp">
+
+            <ImageView
+                android:id="@+id/widget_check_2"
+                android:layout_width="22dp"
+                android:layout_height="22dp"
+                android:contentDescription="@null"
+                android:src="@drawable/widget_checkbox_unchecked" />
+
+            <TextView
+                android:id="@+id/widget_badge_2"
+                android:layout_width="22dp"
+                android:layout_height="22dp"
+                android:layout_marginStart="10dp"
+                android:background="@drawable/widget_badge_default"
+                android:gravity="center"
+                android:text="2"
+                android:textColor="@color/widget_charcoal"
+                android:textSize="11sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/widget_text_2"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="12dp"
+                android:layout_weight="1"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:text="Add your second priority"
+                android:textColor="@color/widget_light_muted"
+                android:textSize="16sp" />
+
+            <ImageView
+                android:id="@+id/widget_affordance_2"
+                android:layout_width="16dp"
+                android:layout_height="16dp"
+                android:layout_marginStart="6dp"
+                android:contentDescription="@null"
+                android:src="@drawable/ic_widget_chevron" />
+        </LinearLayout>
+
+        <FrameLayout
+            android:id="@+id/widget_divider_2"
+            android:layout_width="match_parent"
+            android:layout_height="1dp"
+            android:background="@color/widget_border" />
+
+        <!-- Priority 3 Row -->
+        <LinearLayout
+            android:id="@+id/widget_row_3"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:background="@drawable/widget_row_ripple"
+            android:clickable="true"
+            android:focusable="true"
+            android:gravity="center_vertical"
+            android:minHeight="@dimen/widget_row_min_height"
+            android:orientation="horizontal"
+            android:paddingHorizontal="14dp"
+            android:paddingVertical="8dp">
+
+            <ImageView
+                android:id="@+id/widget_check_3"
+                android:layout_width="22dp"
+                android:layout_height="22dp"
+                android:contentDescription="@null"
+                android:src="@drawable/widget_checkbox_unchecked" />
+
+            <TextView
+                android:id="@+id/widget_badge_3"
+                android:layout_width="22dp"
+                android:layout_height="22dp"
+                android:layout_marginStart="10dp"
+                android:background="@drawable/widget_badge_default"
+                android:gravity="center"
+                android:text="3"
+                android:textColor="@color/widget_charcoal"
+                android:textSize="11sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/widget_text_3"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="12dp"
+                android:layout_weight="1"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:text="Add your supporting priority"
+                android:textColor="@color/widget_light_muted"
+                android:textSize="16sp" />
+
+            <ImageView
+                android:id="@+id/widget_affordance_3"
+                android:layout_width="16dp"
+                android:layout_height="16dp"
+                android:layout_marginStart="6dp"
+                android:contentDescription="@null"
+                android:src="@drawable/ic_widget_chevron" />
+        </LinearLayout>
+    </LinearLayout>
+
+    <!-- Empty State Container -->
+    <LinearLayout
+        android:id="@+id/widget_empty_state"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_marginTop="8dp"
+        android:layout_weight="1"
+        android:background="@drawable/widget_surface_card"
+        android:gravity="center"
+        android:orientation="vertical"
+        android:padding="16dp"
+        android:visibility="gone">
+
+        <TextView
+            android:id="@+id/widget_empty_title"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Set your 3 priorities"
+            android:textColor="@color/widget_charcoal"
             android:textSize="16sp"
             android:textStyle="bold" />
 
         <TextView
-            android:id="@+id/widget_task_1"
-            android:layout_width="match_parent"
+            android:id="@+id/widget_empty_subtitle"
+            android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:text="1. (Empty)"
-            android:textColor="#E2E2E6"
-            android:textSize="14sp" />
+            android:layout_marginTop="2dp"
+            android:text="Choose 3 things to focus on today"
+            android:textColor="@color/widget_muted"
+            android:textSize="13sp" />
 
         <TextView
-            android:id="@+id/widget_task_2"
-            android:layout_width="match_parent"
+            android:id="@+id/widget_empty_btn"
+            android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="4dp"
-            android:text="2. (Empty)"
-            android:textColor="#E2E2E6"
-            android:textSize="14sp" />
-
-        <TextView
-            android:id="@+id/widget_task_3"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="4dp"
-            android:text="3. (Empty)"
-            android:textColor="#E2E2E6"
-            android:textSize="14sp" />
-            
+            android:layout_marginTop="10dp"
+            android:background="@drawable/widget_button_accent"
+            android:clickable="true"
+            android:focusable="true"
+            android:minHeight="@dimen/widget_touch_target"
+            android:paddingHorizontal="16dp"
+            android:paddingVertical="10dp"
+            android:text="Open App"
+            android:textColor="#FFFFFFFF"
+            android:textSize="14sp"
+            android:textStyle="bold" />
     </LinearLayout>
+
 </LinearLayout>

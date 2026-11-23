@@ -39,6 +39,14 @@ class TaskViewModel(application: Application) : AndroidViewModel(application) {
     private val _yesterdayIncompleteTasks = MutableStateFlow<List<Task>>(emptyList())
     val yesterdayIncompleteTasks: StateFlow<List<Task>> = _yesterdayIncompleteTasks.asStateFlow()
 
+    // Requested add slot from widget deep links
+    private val _requestedAddSlot = MutableStateFlow<Int?>(null)
+    val requestedAddSlot: StateFlow<Int?> = _requestedAddSlot.asStateFlow()
+
+    fun setRequestedAddSlot(slot: Int?) {
+        _requestedAddSlot.value = slot
+    }
+
     init {
         val database = AppDatabase.getDatabase(application)
         val taskDao = database.taskDao()
@@ -296,6 +304,32 @@ class TaskViewModel(application: Application) : AndroidViewModel(application) {
     
     fun selectDate(date: String) {
         _selectedDate.value = date
+    }
+
+    fun selectPreviousDay() {
+        val sdf = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault())
+        try {
+            val date = sdf.parse(_selectedDate.value) ?: return
+            val cal = Calendar.getInstance()
+            cal.time = date
+            cal.add(Calendar.DAY_OF_YEAR, -1)
+            _selectedDate.value = sdf.format(cal.time)
+        } catch (e: Exception) {
+            // ignore
+        }
+    }
+
+    fun selectNextDay() {
+        val sdf = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault())
+        try {
+            val date = sdf.parse(_selectedDate.value) ?: return
+            val cal = Calendar.getInstance()
+            cal.time = date
+            cal.add(Calendar.DAY_OF_YEAR, 1)
+            _selectedDate.value = sdf.format(cal.time)
+        } catch (e: Exception) {
+            // ignore
+        }
     }
 
     // Move task to previous slot

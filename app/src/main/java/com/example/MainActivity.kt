@@ -32,12 +32,23 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        handleIntent(intent)
 
         try {
             AppNotifier.createNotificationChannel(this)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                 if (ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
                     requestPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                }
+            }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                val appWidgetManager = getSystemService(android.appwidget.AppWidgetManager::class.java)
+                if (appWidgetManager != null && appWidgetManager.isRequestPinAppWidgetSupported) {
+                    val componentName = android.content.ComponentName(this, TaskWidgetProvider::class.java)
+                    val widgetIds = appWidgetManager.getAppWidgetIds(componentName)
+                    if (widgetIds.isEmpty()) {
+                        appWidgetManager.requestPinAppWidget(componentName, null, null)
+                    }
                 }
             }
         } catch (e: Exception) {
@@ -53,6 +64,19 @@ class MainActivity : ComponentActivity() {
                     MainScreen(viewModel = viewModel)
                 }
             }
+        }
+    }
+
+    override fun onNewIntent(intent: android.content.Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleIntent(intent)
+    }
+
+    private fun handleIntent(intent: android.content.Intent?) {
+        val targetSlot = intent?.getIntExtra("EXTRA_TARGET_SLOT", -1) ?: -1
+        if (targetSlot in 1..3) {
+            viewModel.setRequestedAddSlot(targetSlot)
         }
     }
 }
