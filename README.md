@@ -36,3 +36,7 @@ for the first release. Later pushes to `main` run the same workflow. It runs hos
 signs the non-debuggable APK in a separate job, and publishes the APK and `SHA256SUMS`. Android
 version codes use the first-parent commit count plus one. Keep `main` history forward-only and keep
 the package ID and release certificate stable across releases.
+
+## Visual design
+
+Use [Stark Tonal Precision](design/DESIGN.md) for the Android app, widget and design mockups. On the daily board, keep the three numbered tasks, a subtle fill behind the selected date, and a centred Inbox button with a separate quick-capture action. Use the system’s cool-neutral dark palette for the dark board.
