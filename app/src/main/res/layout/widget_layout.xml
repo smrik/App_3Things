@@ -9,26 +9,34 @@
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:background="#121212"
+        android:background="@color/widget_panel"
         android:orientation="vertical"
-        android:padding="16dp">
+        android:paddingBottom="8dp">
 
         <TextView
             android:id="@+id/widget_title"
-            android:layout_width="wrap_content"
+            android:background="@color/widget_rail"
+            android:fontFamily="@font/plex_mono_400"
+            android:paddingHorizontal="12dp"
+            android:paddingVertical="4dp"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="3 Things"
-            android:textColor="#D0BCFF"
-            android:textSize="16sp"
-            android:textStyle="bold" />
+            android:text="3 THINGS"
+            android:textColor="@color/widget_ink"
+            android:textSize="13sp" />
 
         <TextView
             android:id="@+id/widget_task_1"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
-            android:text="1. (Empty)"
-            android:textColor="#E2E2E6"
+            android:fontFamily="@font/plex_sans_400"
+            android:paddingLeft="12dp"
+            android:paddingRight="12dp"
+            android:maxLines="1"
+            android:ellipsize="end"
+            android:text="01   —"
+            android:textColor="@color/widget_secondary"
             android:textSize="14sp" />
 
         <TextView
@@ -36,8 +44,13 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="4dp"
-            android:text="2. (Empty)"
-            android:textColor="#E2E2E6"
+            android:fontFamily="@font/plex_sans_400"
+            android:paddingLeft="12dp"
+            android:paddingRight="12dp"
+            android:maxLines="1"
+            android:ellipsize="end"
+            android:text="02   —"
+            android:textColor="@color/widget_secondary"
             android:textSize="14sp" />
 
         <TextView
@@ -45,8 +58,13 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="4dp"
-            android:text="3. (Empty)"
-            android:textColor="#E2E2E6"
+            android:fontFamily="@font/plex_sans_400"
+            android:paddingLeft="12dp"
+            android:paddingRight="12dp"
+            android:maxLines="1"
+            android:ellipsize="end"
+            android:text="03   —"
+            android:textColor="@color/widget_secondary"
             android:textSize="14sp" />
             
     </LinearLayout>

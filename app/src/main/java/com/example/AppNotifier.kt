@@ -129,16 +129,16 @@ object AppNotifier {
                 val t2 = focusTasks.find { it.focusSlot == 2 }
                 val t3 = focusTasks.find { it.focusSlot == 3 }
                 
-                val activeColor = "#E2E2E6"
-                val completedColor = "#44474E"
+                val activeColor = context.getColor(R.color.widget_ink)
+                val completedColor = context.getColor(R.color.widget_secondary)
 
                 val updateView = { id: Int, t: Task?, label: String ->
                     if (t != null) {
-                        views.setTextViewText(id, "$label. ${t.title}")
-                        views.setTextColor(id, android.graphics.Color.parseColor(if (t.isCompleted) completedColor else activeColor))
+                        views.setTextViewText(id, "0$label   ${if (t.isCompleted) "✓ " else ""}${t.title}")
+                        views.setTextColor(id, if (t.isCompleted) completedColor else activeColor)
                     } else {
-                        views.setTextViewText(id, "$label. (Empty)")
-                        views.setTextColor(id, android.graphics.Color.parseColor(completedColor)) // Dim empty slots
+                        views.setTextViewText(id, "0$label   —")
+                        views.setTextColor(id, completedColor) // Dim empty slots
                     }
                 }
 

@@ -180,16 +180,18 @@ class TaskViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     // Promote a backlog task to a focus slot
-    fun promoteTask(task: Task): Boolean {
+    fun promoteTask(task: Task, preferredSlot: Int? = null): Boolean {
         val currentFocus = focusTasks.value
-        val nextSlot = getNextAvailableFocusSlot(currentFocus) ?: return false // No slots available (slots is 3 maximum)
-        
+        val nextSlot = preferredSlot ?: getNextAvailableFocusSlot(currentFocus) ?: return false
+        if (nextSlot !in 1..3 || currentFocus.any { it.focusSlot == nextSlot }) return false
+        val date = _selectedDate.value
+
         viewModelScope.launch {
             repository.update(
                 task.copy(
                     isFocus = true,
                     focusSlot = nextSlot,
-                    targetDate = _selectedDate.value
+                    targetDate = date
                 )
             )
         }

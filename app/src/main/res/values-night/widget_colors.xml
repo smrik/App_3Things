@@ -1,0 +1,6 @@
+<resources>
+    <color name="widget_rail">#090A0C</color>
+    <color name="widget_panel">#1C1F26</color>
+    <color name="widget_ink">#F4F5F7</color>
+    <color name="widget_secondary">#A1A1AA</color>
+</resources>

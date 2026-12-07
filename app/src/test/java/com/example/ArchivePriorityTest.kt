@@ -5,6 +5,7 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import com.example.data.AppDatabase
@@ -18,13 +19,30 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [36])
+@Config(sdk = [36], qualifiers = "w393dp-h851dp-mdpi")
 class ArchivePriorityTest {
     @get:Rule val compose = createAndroidComposeRule<MainActivity>()
 
     @Test
+    fun capturedTaskCanBePickedForASpecificSlot() {
+        compose.onNodeWithContentDescription("Quick capture").performClick()
+        compose.onNodeWithTag("backlog_input_field").performTextInput("Collect keys")
+        compose.onNodeWithText("Add task").performClick()
+        val dao = AppDatabase.getDatabase(compose.activity).taskDao()
+        runBlocking {
+            withTimeout(15_000) { dao.getBacklogTasks().first { rows -> rows.any { it.title == "Collect keys" } } }
+        }
+        compose.onNodeWithContentDescription("Set priority 3").performClick()
+        compose.onNodeWithText("Focus").performClick()
+        compose.waitUntil(15_000) {
+            runCatching { compose.onNodeWithTag("complete_checkbox_3").performScrollTo().assertIsDisplayed() }.isSuccess
+        }
+        compose.onNodeWithText("Collect keys").assertIsDisplayed()
+    }
+
+    @Test
     fun clearingCompletedPriorityFreesSlotAndKeepsTaskOutOfInbox() {
-        compose.onNodeWithText("3 Things").assertIsDisplayed()
+        compose.onNodeWithText("Today").assertIsDisplayed()
         compose.onNodeWithContentDescription("Set priority 1").performClick()
         compose.onNodeWithTag("new_focus_input").performTextInput("Buy coffee")
         compose.onNodeWithTag("confirm_focus_add").performClick()
@@ -36,9 +54,13 @@ class ArchivePriorityTest {
         compose.onNodeWithTag("complete_checkbox_1").performClick()
         val clearCompleted = compose.onNodeWithTag("archive_button")
         compose.waitUntil(15_000) {
-            runCatching { clearCompleted.assertIsDisplayed() }.isSuccess
+            runCatching { clearCompleted.performScrollTo().assertIsDisplayed() }.isSuccess
         }
         clearCompleted.performClick()
+        val emptySlot = compose.onNodeWithTag("empty_slot_1")
+        compose.waitUntil(15_000) {
+            runCatching { emptySlot.performScrollTo().assertIsDisplayed() }.isSuccess
+        }
         val dao = AppDatabase.getDatabase(compose.activity).taskDao()
         runBlocking {
             withTimeout(15_000) {
@@ -48,9 +70,6 @@ class ArchivePriorityTest {
             }
             org.junit.Assert.assertTrue(dao.getBacklogTasks().first().none { it.title == "Buy coffee" })
         }
-        val emptySlot = compose.onNodeWithTag("empty_slot_1")
-        compose.waitUntil(15_000) {
-            runCatching { emptySlot.assertIsDisplayed() }.isSuccess
-        }
+
     }
 }
