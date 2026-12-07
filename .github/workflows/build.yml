@@ -1,0 +1,194 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@48b5f213c81028ace310571dc5ec0fbbca0b2947 # v4
+      - uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4.0.4
+        with:
+          packages: platforms;android-36.1 build-tools;36.0.0
+      - name: Generate the CI debug key
+        run: |
+          keytool -genkeypair -keystore debug.keystore -storepass android -alias androiddebugkey \
+            -keypass android -keyalg RSA -keysize 2048 -validity 7 -dname "CN=CI debug" -noprompt
+      - name: Build APKs and verify host tests
+        run: |
+          version_code=$(( $(git rev-list --first-parent --count HEAD) + 1 ))
+          ./gradlew :app:verifyRoborazziDebug :app:assembleDebug :app:assembleDebugAndroidTest \
+            :app:assembleRelease -PunsignedRelease \
+            -PreleaseVersionCode="$version_code" -PreleaseVersionName="1.0.$version_code" --stacktrace
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with:
+          name: test-reports
+          path: |
+            app/build/reports/
+            app/build/test-results/
+            app/build/outputs/roborazzi/
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: validated-apks
+          if-no-files-found: error
+          path: |
+            app/build/outputs/apk/debug/app-debug.apk
+            app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+            app/build/outputs/apk/release/app-release-unsigned.apk
+
+  device-tests:
+    needs: validate
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        api: [31, 35]
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: validated-apks
+          path: apks
+      - uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4.0.4
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: ReactiveCircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2
+        with:
+          api-level: ${{ matrix.api }}
+          arch: x86_64
+          target: google_apis
+          disable-animations: true
+          script: |
+            adb install -g apks/debug/app-debug.apk
+            adb install apks/androidTest/debug/app-debug-androidTest.apk
+            adb shell am start -W -n com.aistudio.threethings.bkhvmz/com.example.MainActivity
+            bash -o pipefail -c 'adb shell am instrument -w com.aistudio.threethings.bkhvmz.test/androidx.test.runner.AndroidJUnitRunner | tee device-test.log'
+            grep -Eq '^OK \([1-9][0-9]* tests?\)' device-test.log
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with:
+          name: device-test-${{ matrix.api }}
+          path: device-test.log
+
+  sign:
+    needs: [validate, device-tests]
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && vars.ANDROID_SIGNING_CERT_SHA256 != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: validated-apks
+          path: apks
+      - uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4.0.4
+        with:
+          packages: build-tools;36.0.0
+      - name: Sign and verify the release APK
+        env:
+          SIGNING_KEY: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          EXPECTED_CERT: ${{ vars.ANDROID_SIGNING_CERT_SHA256 }}
+        run: |
+          set -euo pipefail
+          for name in SIGNING_KEY STORE_PASSWORD KEY_PASSWORD KEY_ALIAS; do
+            if [[ -z "${!name}" ]]; then
+              echo "::error::Missing signing configuration for $name. See README."
+              exit 1
+            fi
+          done
+          key=$(mktemp "$RUNNER_TEMP/three-things.XXXXXXXX")
+          trap 'rm -f -- "$key"' EXIT
+          printf '%s' "$SIGNING_KEY" | base64 --decode > "$key"
+          tools="$ANDROID_HOME/build-tools/36.0.0"
+          mkdir signed
+          "$tools/zipalign" -P 16 -f 4 apks/release/app-release-unsigned.apk "$RUNNER_TEMP/aligned.apk"
+          "$tools/apksigner" sign --ks "$key" --ks-pass env:STORE_PASSWORD \
+            --key-pass env:KEY_PASSWORD --ks-key-alias "$KEY_ALIAS" \
+            --out signed/three-things.apk "$RUNNER_TEMP/aligned.apk"
+          "$tools/apksigner" verify --print-certs signed/three-things.apk > "$RUNNER_TEMP/signature.txt"
+          actual_cert=$(sed -n 's/^Signer #1 certificate SHA-256 digest: //p' "$RUNNER_TEMP/signature.txt")
+          expected_cert=${EXPECTED_CERT//:/}
+          if [[ ! "$expected_cert" =~ ^[0-9a-fA-F]{64}$ || "${actual_cert,,}" != "${expected_cert,,}" ]]; then
+            echo "::error::APK signing certificate differs from ANDROID_SIGNING_CERT_SHA256."
+            exit 1
+          fi
+          "$tools/aapt" dump badging signed/three-things.apk > signed/manifest.txt
+          grep -q "^package: name='com.aistudio.threethings.bkhvmz'" signed/manifest.txt
+          if grep -q '^application-debuggable' signed/manifest.txt; then
+            echo "::error::Release APK is debuggable."
+            exit 1
+          fi
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: signed-release
+          if-no-files-found: error
+          path: signed/
+
+  publish:
+    needs: sign
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: signed-release
+          path: signed
+      - name: Publish to GitHub Releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          COMMIT: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          head=$(gh api "repos/$REPO/commits/main" --jq .sha)
+          if [[ "$head" != "$COMMIT" ]]; then
+            echo "A newer main commit is available. Skipping this release."
+            exit 0
+          fi
+
+          version=$(sed -n "s/^package: .*versionName='\([^']*\)'.*/\1/p" signed/manifest.txt)
+          [[ "$version" =~ ^1\.0\.[0-9]+$ ]]
+          tag="v$version"
+          apk="three-things-$version.apk"
+          mv signed/three-things.apk "$apk"
+          sha256sum "$apk" > SHA256SUMS
+
+          if ! gh release view "$tag" -R "$REPO" >/dev/null 2>&1; then
+            gh api "repos/$REPO/commits/$COMMIT" --jq .commit.message > notes.txt
+            gh release create "$tag" -R "$REPO" --draft --title "3 Things $version" \
+              --notes-file notes.txt --target "$COMMIT"
+          fi
+          target=$(gh release view "$tag" -R "$REPO" --json targetCommitish --jq .targetCommitish)
+          [[ "$target" == "$COMMIT" ]]
+          if [[ "$(gh release view "$tag" -R "$REPO" --json isDraft --jq .isDraft)" == true ]]; then
+            gh release upload "$tag" -R "$REPO" "$apk" SHA256SUMS --clobber
+            gh release edit "$tag" -R "$REPO" --draft=false --latest
+          fi
