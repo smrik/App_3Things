@@ -28,11 +28,11 @@ Use this specification as the authoritative design system for all frontend code,
 
 | Layer | Token | Light Mode | Dark Mode Parity | Usage Rule |
 | :--- | :--- | :--- | :--- | :--- |
-| **Surfaces** | `--bg-recessed` | `#EAECEF` | `#0B0C0E` | Sidebars, utility rails, table headers, secondary buttons |
-| | `--bg-canvas` | `#F4F5F7` | `#111317` | Primary viewport / page background |
-| | `--bg-elevated` | `#FFFFFF` | `#181B20` | Content panels, inputs (on canvas), active tab indicator |
-| | `--bg-hover` | `#E2E5E9` | `#22262D` | Row/item hover, secondary button hover |
-| | `--border-divider` | `#E2E5E9` | `#22262D` | **Internal horizontal row dividers ONLY** (tables/lists) |
+| **Surfaces** | `--bg-recessed` | `#EAECEF` | `#090A0C` | Sidebars, utility rails, table headers, secondary buttons |
+| | `--bg-canvas` | `#F4F5F7` | `#121418` | Primary viewport / page background |
+| | `--bg-elevated` | `#FFFFFF` | `#1C1F26` | Content panels, inputs (on canvas), active tab indicator |
+| | `--bg-hover` | `#E2E5E9` | `#262A33` | Row/item hover, secondary button hover |
+| | `--border-divider` | `#E2E5E9` | `#262A33` | **Internal horizontal row dividers ONLY** (tables/lists) |
 | **Ink** | `--ink-primary` | `#09090B` | `#F4F5F7` | Headings, primary text, primary CTA fill |
 | | `--ink-secondary` | `#3F3F46` | `#A1A1AA` | Body prose, standard table cells |
 | | `--ink-muted` | `#71717A` | `#71717A` | Mono metadata, timestamps, placeholders |
@@ -40,6 +40,14 @@ Use this specification as the authoritative design system for all frontend code,
 | **Status** | `--status-pos` | `#166534` / `#E7F3EC` | `#4ADE80` / `#13261B` | Positive deltas, verified/active state (ink / tint) |
 | *(Muted)* | `--status-warn` | `#92400E` / `#F6EFE2` | `#FBBF24` / `#292112` | Pending, review, caution (ink / tint) |
 | | `--status-neg` | `#991B1B` / `#F7E8E8` | `#F87171` / `#2B1516` | Errors, destructive actions, negative deltas (ink / tint) |
+
+### Structural zoning
+
+- Anchor day navigation and persistent actions in recessed rails. The selected date uses a filled active surface. Place actionable buttons on a raised tone relative to their rail.
+- Use canvas as the gutter between zones. Group the three priorities on one elevated panel and align index, title and completion control to shared columns. Use one physical-pixel hairline between adjacent rows and leave the panel perimeter open.
+- Set task names in Plex Sans at equal weight. Set the date stamp, section label and zero-padded tabular indices in Plex Mono. The order and indices communicate priority.
+- Give the completion control a filled tonal square and a visible check when complete. The whole row can be its touch target. Anchor Inbox at the centre of its rail and quick capture at the trailing edge.
+- Inspect both rendered palettes with real tasks. A viewer should be able to identify the navigation rail, list panel and action rail before reading the labels.
 
 ### 3.2 Geometry & Elevation
 - `--radius-none`: `0px` (full-bleed structural panes, sidebars, table rows)
@@ -106,6 +114,16 @@ Use this specification as the authoritative design system for all frontend code,
 @layer base {
   body {
     @apply bg-canvas text-ink font-sans antialiased selection:bg-ink selection:text-elevated;
+  }
+
+  [data-theme="dark"] {
+    --color-recessed: #090A0C;
+    --color-canvas: #121418;
+    --color-elevated: #1C1F26;
+    --color-hover: #262A33;
+    --color-divider: #262A33;
+    --color-ink: #F4F5F7;
+    --color-ink-secondary: #A1A1AA;
   }
 
   [data-numeric], td.num, .font-mono {
