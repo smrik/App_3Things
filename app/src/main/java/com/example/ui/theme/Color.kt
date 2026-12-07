@@ -17,10 +17,6 @@ val AccentPrimaryContainer = Color(0xFF222442)
 val AccentSecondary = Color(0xFF67E8F9)    // Soft Cyan / Teal
 val AccentTertiary = Color(0xFFA78BFA)     // Soft Lavender
 
-val Priority1Accent = Color(0xFF818CF8)    // Top Priority - Indigo
-val Priority2Accent = Color(0xFF38BDF8)    // Second Priority - Sky
-val Priority3Accent = Color(0xFFA78BFA)    // Third Priority - Lavender
-
 val SuccessGreen = Color(0xFF34D399)
 val DangerRed = Color(0xFFF87171)
 

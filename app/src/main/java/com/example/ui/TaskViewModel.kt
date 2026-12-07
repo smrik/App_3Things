@@ -217,6 +217,8 @@ class TaskViewModel(application: Application) : AndroidViewModel(application) {
             repository.update(
                 task.copy(
                     isFocus = false,
+                    isCompleted = false,
+                    dateCompleted = null,
                     focusSlot = null
                 )
             )
@@ -367,7 +369,7 @@ class TaskViewModel(application: Application) : AndroidViewModel(application) {
             val isToday = dateStr == todayStr
             val label = dayFormat.format(cal.time)
             
-            val dayTasks = tasksSnapshot.filter { it.isFocus && it.targetDate == dateStr }
+            val dayTasks = tasksSnapshot.filter { it.targetDate == dateStr && (it.isFocus || it.isCompleted) }
             val completed = dayTasks.count { it.isCompleted }
             val total = dayTasks.size
             

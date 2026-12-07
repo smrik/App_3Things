@@ -28,6 +28,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -107,30 +109,9 @@ fun MainScreen(
             }
         },
         topBar = {
-            CenterAlignedTopAppBar(
-                title = {
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        modifier = Modifier.padding(top = 2.dp)
-                    ) {
-                        Text(
-                            text = "3 Things",
-                            style = MaterialTheme.typography.titleLarge.copy(
-                                fontWeight = FontWeight.Bold,
-                                letterSpacing = (-0.2).sp
-                            ),
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                        Text(
-                            text = "Strict Priority Focus",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                },
-                colors = TopAppBarDefaults.centerAlignedTopAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.background
-                )
+            TopAppBar(
+                title = { Text("3 Things", style = MaterialTheme.typography.displayLarge) },
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background)
             )
         },
         containerColor = MaterialTheme.colorScheme.background
@@ -142,8 +123,8 @@ fun MainScreen(
         ) {
             Column(
                 modifier = Modifier
-                    .fillMaxSize()
                     .widthIn(max = 600.dp)
+                    .fillMaxSize()
                     .align(Alignment.TopCenter)
                     .padding(horizontal = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
@@ -226,31 +207,18 @@ fun MainScreen(
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(
-                                text = "Today's Priorities",
+                                text = "Priorities",
                                 style = MaterialTheme.typography.titleMedium.copy(
                                     fontWeight = FontWeight.SemiBold,
                                     color = MaterialTheme.colorScheme.onSurface
                                 )
                             )
                             Spacer(modifier = Modifier.width(8.dp))
-                            Surface(
-                                shape = RoundedCornerShape(8.dp),
-                                color = if (completedFocusCount == 3) MaterialTheme.colorScheme.primaryContainer
-                                        else MaterialTheme.colorScheme.surfaceVariant,
-                                border = BorderStroke(
-                                    1.dp,
-                                    if (completedFocusCount == 3) MaterialTheme.colorScheme.primary.copy(alpha = 0.4f)
-                                    else MaterialTheme.colorScheme.outlineVariant
-                                )
-                            ) {
-                                Text(
-                                    text = "$completedFocusCount of 3 completed",
-                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Medium),
-                                    color = if (completedFocusCount == 3) MaterialTheme.colorScheme.onPrimaryContainer
-                                            else MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                                )
-                            }
+                            Text(
+                                text = "$completedFocusCount of 3 done",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
                         }
 
                         if (completedFocusCount > 0) {
@@ -367,11 +335,7 @@ fun MainScreen(
         var newTaskTitle by remember { mutableStateOf("") }
         var newTaskNotes by remember { mutableStateOf("") }
         val slotNum = targetSlotForNewTask ?: 1
-        val slotAccentColor = when (slotNum) {
-            1 -> Priority1Accent
-            2 -> Priority2Accent
-            else -> Priority3Accent
-        }
+        val slotAccentColor = MaterialTheme.colorScheme.primary
 
         AlertDialog(
             onDismissRequest = {
@@ -503,19 +467,14 @@ fun WeeklyProgressRibbon(
                     .minimumInteractiveComponentSize(),
                 shape = RoundedCornerShape(14.dp),
                 color = if (isSelected) MaterialTheme.colorScheme.primaryContainer
-                        else MaterialTheme.colorScheme.surface,
-                border = BorderStroke(
-                    1.dp,
-                    if (isSelected) MaterialTheme.colorScheme.primary
-                    else MaterialTheme.colorScheme.outlineVariant
-                )
+                        else Color.Transparent
             ) {
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
                 ) {
                     Text(
-                        text = if (dayState.isToday) "Today" else dayState.dayLabel,
+                        text = if (dayState.isToday) "Today" else "${dayState.dayLabel} ${dayState.dateString.takeLast(2).trimStart('0')}",
                         style = MaterialTheme.typography.labelMedium.copy(
                             fontWeight = if (dayState.isToday || isSelected) FontWeight.Bold else FontWeight.Normal
                         ),
@@ -561,11 +520,7 @@ fun FocusSlotCard(
     onAddClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val slotAccentColor = when (slotId) {
-        1 -> Priority1Accent
-        2 -> Priority2Accent
-        else -> Priority3Accent
-    }
+    val slotAccentColor = MaterialTheme.colorScheme.primary
 
     if (task != null) {
         val subtasksList = remember(task.subtasks) {
@@ -643,7 +598,7 @@ fun FocusSlotCard(
                 border = BorderStroke(
                     width = 1.dp,
                     color = if (task.isCompleted) MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
-                            else slotAccentColor.copy(alpha = 0.35f)
+                            else MaterialTheme.colorScheme.outlineVariant
                 ),
                 elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
             ) {
@@ -664,6 +619,7 @@ fun FocusSlotCard(
                             modifier = Modifier
                                 .padding(top = 2.dp)
                                 .minimumInteractiveComponentSize()
+                                .semantics { contentDescription = if (task.isCompleted) "Reopen ${task.title}" else "Complete ${task.title}" }
                                 .testTag("complete_checkbox_$slotId")
                         ) {
                             if (task.isCompleted) {
@@ -694,46 +650,12 @@ fun FocusSlotCard(
                         Spacer(modifier = Modifier.width(10.dp))
 
                         Column(modifier = Modifier.weight(1f)) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Surface(
-                                    shape = RoundedCornerShape(4.dp),
-                                    color = slotAccentColor.copy(alpha = 0.15f)
-                                ) {
-                                    Text(
-                                        text = "Priority $slotId",
-                                        style = MaterialTheme.typography.labelSmall.copy(
-                                            fontWeight = FontWeight.Bold,
-                                            fontSize = 11.sp
-                                        ),
-                                        color = slotAccentColor,
-                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                                    )
-                                }
-
-                                if (subtasksList.isEmpty() && !isGenerating && !task.isCompleted) {
-                                    Spacer(modifier = Modifier.width(8.dp))
-                                    AssistChip(
-                                        onClick = { onBreakDown(task) },
-                                        label = {
-                                            Text(
-                                                "Break down",
-                                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp)
-                                            )
-                                        },
-                                        leadingIcon = {
-                                            Icon(
-                                                Icons.Default.Star,
-                                                contentDescription = "Break down",
-                                                modifier = Modifier.size(12.dp),
-                                                tint = MaterialTheme.colorScheme.primary
-                                            )
-                                        },
-                                        modifier = Modifier.height(26.dp)
-                                    )
-                                }
-                            }
-
-                            Spacer(modifier = Modifier.height(6.dp))
+                            Text(
+                                text = "Priority $slotId",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Spacer(modifier = Modifier.height(2.dp))
 
                             Text(
                                 text = task.title,
@@ -807,65 +729,26 @@ fun FocusSlotCard(
                         }
                     }
 
-                    // Slot reorder and move actions
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.padding(start = 4.dp)
-                    ) {
-                        if (onMoveUp != null || onMoveDown != null) {
-                            Column(verticalArrangement = Arrangement.Center) {
-                                if (onMoveUp != null) {
-                                    IconButton(
-                                        onClick = { onMoveUp(task) },
-                                        modifier = Modifier.size(28.dp).minimumInteractiveComponentSize()
-                                    ) {
-                                        Icon(
-                                            Icons.Default.KeyboardArrowUp,
-                                            contentDescription = "Move priority up",
-                                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            modifier = Modifier.size(18.dp)
-                                        )
-                                    }
-                                }
-                                if (onMoveDown != null) {
-                                    IconButton(
-                                        onClick = { onMoveDown(task) },
-                                        modifier = Modifier.size(28.dp).minimumInteractiveComponentSize()
-                                    ) {
-                                        Icon(
-                                            Icons.Default.KeyboardArrowDown,
-                                            contentDescription = "Move priority down",
-                                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            modifier = Modifier.size(18.dp)
-                                        )
-                                    }
-                                }
+                    Box {
+                        var showActions by remember(task.id) { mutableStateOf(false) }
+                        IconButton(onClick = { showActions = true }) {
+                            Icon(Icons.Default.MoreVert, contentDescription = "Actions for ${task.title}")
+                        }
+                        val dismiss = { showActions = false }
+                        DropdownMenu(expanded = showActions, onDismissRequest = dismiss) {
+                            if (subtasksList.isEmpty() && !isGenerating && !task.isCompleted) {
+                                TaskAction(dismiss, "Break down") { onBreakDown(task) }
                             }
-                        }
-                        IconButton(
-                            onClick = { onMoveNextDay(task) },
-                            modifier = Modifier.size(36.dp).minimumInteractiveComponentSize()
-                        ) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Filled.ArrowForward,
-                                contentDescription = "Move to tomorrow",
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(18.dp)
-                            )
-                        }
-                        IconButton(
-                            onClick = { onDemote(task) },
-                            modifier = Modifier
-                                .size(36.dp)
-                                .minimumInteractiveComponentSize()
-                                .testTag("demote_task_$slotId")
-                        ) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Filled.List,
-                                contentDescription = "Move to backlog inbox",
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(18.dp)
-                            )
+                            if (onMoveUp != null) {
+                                TaskAction(dismiss, "Move up") { onMoveUp(task) }
+                            }
+                            if (onMoveDown != null) {
+                                TaskAction(dismiss, "Move down") { onMoveDown(task) }
+                            }
+                            TaskAction(dismiss, "Move to next day") { onMoveNextDay(task) }
+                            TaskAction(dismiss, "Move to inbox", modifier = Modifier.testTag("demote_task_$slotId")) {
+                                onDemote(task)
+                            }
                         }
                     }
                 }
@@ -908,11 +791,7 @@ fun FocusSlotCard(
                     }
                     Spacer(modifier = Modifier.width(12.dp))
                     Text(
-                        text = when (slotId) {
-                            1 -> "Top priority goal"
-                            2 -> "Secondary priority"
-                            else -> "Supporting goal"
-                        },
+                        text = "Add a priority",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -929,7 +808,14 @@ fun FocusSlotCard(
     }
 }
 
-// 3. Everything Else Inbox Section
+@Composable
+private fun TaskAction(onDismiss: () -> Unit, label: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    DropdownMenuItem(text = { Text(label) }, modifier = modifier, onClick = {
+        onDismiss()
+        onClick()
+    })
+}
+
 @Composable
 fun BacklogDrawerSection(
     isExpanded: Boolean,
@@ -970,7 +856,7 @@ fun BacklogDrawerSection(
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        text = "Everything Else",
+                        text = "Inbox",
                         style = MaterialTheme.typography.titleSmall.copy(
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onSurface
@@ -1015,7 +901,7 @@ fun BacklogDrawerSection(
                         onValueChange = onInputChange,
                         placeholder = {
                             Text(
-                                "Log chore, idea, or future task...",
+                                "Add to inbox",
                                 fontSize = 14.sp,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
                             )
@@ -1068,12 +954,7 @@ fun BacklogDrawerSection(
                                 style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
-                            Spacer(modifier = Modifier.height(2.dp))
-                            Text(
-                                text = "Dump future tasks here to keep your 3 focus slots clean",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
-                            )
+
                         }
                     } else {
                         LazyColumn(

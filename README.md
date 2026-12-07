@@ -1,5 +1,7 @@
 # 3 Things
 
+[Development plan and cloud build commands](PLAN.md)
+
 ## Install or update with Obtainium
 
 Install [Obtainium](https://github.com/ImranR98/Obtainium/releases), choose **Add app**, and enter

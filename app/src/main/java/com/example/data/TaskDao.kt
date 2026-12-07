@@ -17,7 +17,7 @@ interface TaskDao {
     @Query("SELECT * FROM tasks WHERE isFocus = 1")
     fun getFocusTasks(): Flow<List<Task>>
 
-    @Query("SELECT * FROM tasks WHERE isFocus = 0 ORDER BY dateCreated DESC")
+    @Query("SELECT * FROM tasks WHERE isFocus = 0 AND isCompleted = 0 ORDER BY dateCreated DESC")
     fun getBacklogTasks(): Flow<List<Task>>
 
     @Query("SELECT * FROM tasks WHERE dateCompleted IS NOT NULL")
