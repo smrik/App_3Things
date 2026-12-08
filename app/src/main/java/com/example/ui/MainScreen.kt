@@ -15,7 +15,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.RectangleShape
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.input.ImeAction
@@ -34,7 +33,7 @@ private enum class Sheet { Inbox, Capture, Priority }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun MainScreen(viewModel: TaskViewModel, modifier: Modifier = Modifier) {
+fun MainScreen(viewModel: TaskViewModel, dark: Boolean, onToggleTheme: () -> Unit, modifier: Modifier = Modifier) {
     val focus by viewModel.focusTasks.collectAsStateWithLifecycle()
     val backlog by viewModel.backlogTasks.collectAsStateWithLifecycle()
     val all by viewModel.allTasks.collectAsStateWithLifecycle()
@@ -55,14 +54,14 @@ fun MainScreen(viewModel: TaskViewModel, modifier: Modifier = Modifier) {
     Scaffold(
         modifier = modifier,
         snackbarHost = { SnackbarHost(snacks) },
-        topBar = { DateRail(days, date, viewModel::selectDate) },
+        topBar = { DateRail(days, date, viewModel::selectDate, dark, onToggleTheme) },
         bottomBar = {
             Box(Modifier.fillMaxWidth().background(colors.surfaceContainerLow).navigationBarsPadding().padding(horizontal = 16.dp, vertical = 8.dp)) {
                 TextButton(onClick = { target = null; sheet = Sheet.Inbox }, modifier = Modifier.align(Alignment.Center),
-                    shape = MaterialTheme.shapes.small, colors = ButtonDefaults.textButtonColors(containerColor = colors.surface)) {
+                    shape = MaterialTheme.shapes.small, colors = ButtonDefaults.textButtonColors(containerColor = colors.primary, contentColor = colors.onPrimary)) {
                     Text("INBOX", Modifier.padding(horizontal = 8.dp), style = Metadata)
                 }
-                IconButton(onClick = { sheet = Sheet.Capture }, modifier = Modifier.align(Alignment.CenterEnd).semantics { contentDescription = "Quick capture" }) {
+                IconButton(onClick = { sheet = Sheet.Capture }, modifier = Modifier.align(Alignment.CenterEnd).background(colors.surface, MaterialTheme.shapes.small).semantics { contentDescription = "Quick capture" }) {
                     Text("+", fontSize = 23.sp)
                 }
             }
@@ -97,7 +96,7 @@ fun MainScreen(viewModel: TaskViewModel, modifier: Modifier = Modifier) {
                 Spacer(Modifier.height(8.dp))
                 Column(Modifier.fillMaxWidth().background(colors.surface).padding(horizontal = 16.dp)) {
                     for (slot in 1..3) {
-                        if (slot > 1) HorizontalDivider(thickness = androidx.compose.ui.unit.Dp.Hairline, color = colors.outlineVariant)
+                        if (slot > 1) HorizontalDivider(thickness = 1.dp, color = colors.outlineVariant)
                         val task = focus.find { it.focusSlot == slot }
                         key(slot, task?.id) {
                             PriorityRow(slot, task, task?.id in generating, viewModel) {
@@ -159,7 +158,7 @@ private fun fieldColors() = TextFieldDefaults.colors(
 private fun Meta(value: String) = Text(value, style = Metadata, color = MaterialTheme.colorScheme.onSurfaceVariant)
 
 @Composable
-private fun DateRail(days: List<DayState>, date: String, onSelect: (String) -> Unit) {
+private fun DateRail(days: List<DayState>, date: String, onSelect: (String) -> Unit, dark: Boolean, onToggleTheme: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     val locale = Locale.getDefault()
     val parsed = remember(date, locale) { SimpleDateFormat("yyyy-MM-dd", locale).parse(date)!! }
@@ -170,12 +169,18 @@ private fun DateRail(days: List<DayState>, date: String, onSelect: (String) -> U
         today + 1 -> "Tomorrow"
         else -> SimpleDateFormat("EEEE", locale).format(parsed)
     }
-    Column(Modifier.fillMaxWidth().background(colors.surfaceContainerLow).statusBarsPadding().padding(start = 16.dp, top = 32.dp, end = 16.dp, bottom = 16.dp)) {
+    Column(Modifier.fillMaxWidth().background(colors.surfaceContainerLow).statusBarsPadding().padding(start = 16.dp, top = 12.dp, end = 16.dp, bottom = 16.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
             Text(title, Modifier.weight(1f), style = MaterialTheme.typography.headlineLarge)
             Meta(SimpleDateFormat("EEE · dd MMM", locale).format(parsed).uppercase(locale))
+            Spacer(Modifier.width(8.dp))
+            TextButton(onClick = onToggleTheme, modifier = Modifier.semantics {
+                contentDescription = if (dark) "Switch to light mode" else "Switch to dark mode"
+            }) {
+                Text(if (dark) "LIGHT" else "DARK", style = Metadata)
+            }
         }
-        Spacer(Modifier.height(24.dp))
+        Spacer(Modifier.height(8.dp))
         BoxWithConstraints {
             val width = (maxWidth / 7).coerceAtLeast(48.dp)
             val state = rememberLazyListState(initialFirstVisibleItemIndex = (index - 3).coerceAtLeast(0))
@@ -202,7 +207,7 @@ private fun DateRail(days: List<DayState>, date: String, onSelect: (String) -> U
 private fun PriorityRow(slot: Int, task: Task?, generating: Boolean, vm: TaskViewModel, onPick: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     if (task == null) {
-        Row(Modifier.fillMaxWidth().heightIn(min = 72.dp).testTag("empty_slot_$slot").clickable(onClick = onPick)
+        Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).testTag("empty_slot_$slot").clickable(onClick = onPick)
             .semantics { contentDescription = "Set priority $slot" }, verticalAlignment = Alignment.CenterVertically) {
             Rank(slot)
             Text("Choose from inbox", Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge, color = colors.onSurfaceVariant)
@@ -229,7 +234,7 @@ private fun PriorityRow(slot: Int, task: Task?, generating: Boolean, vm: TaskVie
         }
     }) {
         Column(Modifier.background(colors.surface)) {
-            Row(Modifier.fillMaxWidth().heightIn(min = 72.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().heightIn(min = 56.dp), verticalAlignment = Alignment.CenterVertically) {
                 Rank(slot)
                 Box(Modifier.weight(1f)) {
                     Text(task.title, Modifier.fillMaxWidth().clickable(onClickLabel = "Task actions") { menu = true }.padding(vertical = 12.dp),
@@ -243,11 +248,11 @@ private fun PriorityRow(slot: Int, task: Task?, generating: Boolean, vm: TaskVie
                         Action("Move to inbox") { menu = false; vm.demoteTask(task) }
                     }
                 }
-                val fill by animateColorAsState(if (task.isCompleted) colors.primary else lerp(colors.surface, colors.onSurfaceVariant, .7f), tween(200))
+                val fill by animateColorAsState(if (task.isCompleted) colors.primary else colors.background, tween(200))
                 Box(Modifier.size(48.dp).testTag("complete_checkbox_$slot")
                     .toggleable(task.isCompleted, role = Role.Checkbox) { vm.toggleCompletion(task) }
                     .semantics { contentDescription = task.title }, contentAlignment = Alignment.CenterEnd) {
-                    Box(Modifier.size(20.dp).background(fill), contentAlignment = Alignment.Center) {
+                    Box(Modifier.size(20.dp).background(fill).border(1.5.dp, if (task.isCompleted) colors.primary else colors.onSurfaceVariant), contentAlignment = Alignment.Center) {
                         if (task.isCompleted) Text("✓", style = Metadata, color = colors.onPrimary)
                     }
                 }

@@ -6,12 +6,14 @@ import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.core.content.ContextCompat
 import com.example.ui.MainScreen
@@ -31,7 +33,15 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
+        val appearance = getSharedPreferences("appearance", MODE_PRIVATE)
+        val initialDark = appearance.getBoolean("dark", false)
+        fun updateBars(dark: Boolean) {
+            val transparent = android.graphics.Color.TRANSPARENT
+            val style = if (dark) SystemBarStyle.dark(transparent)
+                        else SystemBarStyle.light(transparent, android.graphics.Color.DKGRAY)
+            enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
+        }
+        updateBars(initialDark)
 
         try {
             AppNotifier.createNotificationChannel(this)
@@ -45,12 +55,17 @@ class MainActivity : ComponentActivity() {
         }
 
         setContent {
-            MyApplicationTheme {
+            var dark by remember { mutableStateOf(initialDark) }
+            MyApplicationTheme(darkTheme = dark) {
                 Surface(
                     modifier = Modifier.fillMaxSize(),
                     color = MaterialTheme.colorScheme.background
                 ) {
-                    MainScreen(viewModel = viewModel)
+                    MainScreen(viewModel, dark = dark, onToggleTheme = {
+                        dark = !dark
+                        appearance.edit().putBoolean("dark", dark).apply()
+                        updateBars(dark)
+                    })
                 }
             }
         }

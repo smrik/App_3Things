@@ -10,7 +10,7 @@ private val sans = FontFamily(Font(R.font.plex_sans_400), Font(R.font.plex_sans_
 private val mono = FontFamily(Font(R.font.plex_mono_400))
 val Metadata = TextStyle(fontFamily = mono, fontSize = 11.sp, lineHeight = 16.sp, letterSpacing = 0.6.sp, fontFeatureSettings = "tnum")
 val Typography = Typography(
-    headlineLarge = TextStyle(fontFamily = sans, fontSize = 32.sp, lineHeight = 38.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-0.64).sp),
+    headlineLarge = TextStyle(fontFamily = sans, fontSize = 26.sp, lineHeight = 32.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-0.52).sp),
     titleLarge = TextStyle(fontFamily = sans, fontSize = 22.sp, fontWeight = FontWeight.SemiBold),
     bodyLarge = TextStyle(fontFamily = sans, fontSize = 18.sp, lineHeight = 25.sp),
     bodyMedium = TextStyle(fontFamily = sans, fontSize = 16.sp, lineHeight = 22.sp),

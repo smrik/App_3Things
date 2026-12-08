@@ -39,4 +39,4 @@ the package ID and release certificate stable across releases.
 
 ## Visual design
 
-Use [Stark Tonal Precision](design/DESIGN.md) for the Android app, widget and design mockups. On the daily board, keep the three numbered tasks, a subtle fill behind the selected date, and a centred Inbox button with a separate quick-capture action. Use the system’s cool-neutral dark palette for the dark board.
+Use [Stark Tonal Precision](design/DESIGN.md) for the Android app, widget and design mockups. On the daily board, keep the three numbered tasks, a subtle fill behind the selected date, and a centred Inbox button with a separate quick-capture action. The board starts in Stark Light. Tap DARK or LIGHT in the date header to switch the board and system bars. The app remembers the selection.
