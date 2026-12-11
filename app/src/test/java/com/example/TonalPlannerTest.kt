@@ -1,10 +1,12 @@
 package com.example
 
+import android.content.Intent
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
 import com.example.data.AppDatabase
 import com.example.data.Task
 import kotlinx.coroutines.Dispatchers
@@ -13,6 +15,7 @@ import kotlinx.coroutines.runBlocking
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import java.util.TimeZone
 import org.junit.Assert.*
 import org.junit.Before
 import org.junit.Rule
@@ -113,6 +116,45 @@ class TonalPlannerTest {
         ui.onNodeWithText("Today").performClick()
         waitForText("1 / 3 DONE")
         ui.onNodeWithContentDescription(today).assertIsSelected()
+
+        ui.onNodeWithTag("weekly_ribbon").performTouchInput { swipeLeft() }
+        waitForText("0 / 3 DONE")
+        ui.onAllNodes(hasStateDescription("Today")).assertCountEquals(0)
+        ui.onNodeWithText("Today").performClick()
+        waitForText("1 / 3 DONE")
+        ui.onNode(hasContentDescription(today) and hasStateDescription("Today")).assertIsSelected()
+    }
+
+    @Test
+    fun todayMarkerTracksLocalDateChangesWhileOpenAndWhenResumed() {
+        val originalZone = TimeZone.getDefault()
+        val now = Date()
+        val formatter = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault())
+        val originalDate = formatter.format(now)
+        val newZone = listOf("GMT-12:00", "GMT+14:00").map(TimeZone::getTimeZone).first {
+            formatter.timeZone = it
+            formatter.format(now) != originalDate
+        }
+        val changedDate = formatter.format(now)
+        val returnToToday = hasText("Today") and hasClickAction()
+        try {
+            ui.runOnIdle {
+                TimeZone.setDefault(newZone)
+                ui.activity.sendBroadcast(Intent(Intent.ACTION_TIMEZONE_CHANGED))
+            }
+            ui.waitUntil(5000) { ui.onAllNodes(returnToToday).fetchSemanticsNodes().isNotEmpty() }
+            ui.onNode(returnToToday).performClick()
+            ui.onNode(hasContentDescription(changedDate) and hasStateDescription("Today")).assertIsSelected()
+
+            ui.activityRule.scenario.moveToState(Lifecycle.State.CREATED)
+            TimeZone.setDefault(originalZone)
+            ui.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
+            ui.waitUntil(5000) { ui.onAllNodes(returnToToday).fetchSemanticsNodes().isNotEmpty() }
+            ui.onNode(returnToToday).performClick()
+            ui.onNode(hasContentDescription(originalDate) and hasStateDescription("Today")).assertIsSelected()
+        } finally {
+            TimeZone.setDefault(originalZone)
+        }
     }
 
     @Test

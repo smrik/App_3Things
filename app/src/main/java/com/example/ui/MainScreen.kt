@@ -1,7 +1,12 @@
 package com.example.ui
 
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -18,6 +23,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.*
@@ -25,6 +31,8 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.data.Task
 import com.example.ui.components.*
@@ -38,7 +46,7 @@ fun MainScreen(viewModel: TaskViewModel, dark: Boolean, onToggleTheme: () -> Uni
     val inbox by viewModel.backlogTasks.collectAsStateWithLifecycle()
     val yesterday by viewModel.yesterdayIncompleteTasks.collectAsStateWithLifecycle()
     val generating by viewModel.generatingTasks.collectAsStateWithLifecycle()
-    val today = viewModel.getCurrentDateString()
+    val today = currentLocalDate(viewModel)
     val days = remember(viewModel, today, Locale.getDefault()) { viewModel.getCalendarDays() }
 
     var inboxOpen by rememberSaveable { mutableStateOf(false) }
@@ -181,17 +189,44 @@ fun MainScreen(viewModel: TaskViewModel, dark: Boolean, onToggleTheme: () -> Uni
 }
 
 @Composable
+private fun currentLocalDate(viewModel: TaskViewModel): String {
+    val context = LocalContext.current
+    var today by remember(viewModel) { mutableStateOf(viewModel.getCurrentDateString()) }
+    LifecycleResumeEffect(context, viewModel) {
+        val receiver = object : BroadcastReceiver() {
+            override fun onReceive(context: Context, intent: Intent) {
+                today = viewModel.getCurrentDateString()
+            }
+        }
+        val changes = IntentFilter(Intent.ACTION_DATE_CHANGED).apply {
+            addAction(Intent.ACTION_TIME_CHANGED)
+            addAction(Intent.ACTION_TIMEZONE_CHANGED)
+        }
+        ContextCompat.registerReceiver(context, receiver, changes, ContextCompat.RECEIVER_NOT_EXPORTED)
+        today = viewModel.getCurrentDateString()
+        onPauseOrDispose { context.unregisterReceiver(receiver) }
+    }
+    return today
+}
+
+@Composable
 private fun PlannerTopRail(
     days: List<DayState>, date: String, today: String, onSelect: (String) -> Unit,
     inboxTitle: String?, dark: Boolean, onToggleTheme: () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
-    val selectedIndex = days.indexOfFirst { it.dateString == date }.coerceAtLeast(0)
-    val pager = rememberPagerState(initialPage = selectedIndex / 7) { days.size / 7 }
+    val todayIndex = days.indexOfFirst { it.dateString == today }
+    val selectedIndex = days.indexOfFirst { it.dateString == date }
+    val visibleIndex = if (selectedIndex >= 0) selectedIndex else todayIndex
+    val pager = key(days.first().dateString) {
+        rememberPagerState(initialPage = visibleIndex / 7) { days.size / 7 }
+    }
     val scope = rememberCoroutineScope()
-    val latestIndex by rememberUpdatedState(selectedIndex)
-    LaunchedEffect(pager.settledPage) {
-        if (pager.settledPage != latestIndex / 7) {
+    val latestIndex by rememberUpdatedState(visibleIndex)
+    LaunchedEffect(pager, pager.settledPage) {
+        if (selectedIndex < 0) {
+            onSelect(today)
+        } else if (pager.settledPage != latestIndex / 7) {
             onSelect(days[pager.settledPage * 7 + latestIndex % 7].dateString)
         }
     }
@@ -205,8 +240,7 @@ private fun PlannerTopRail(
         ) {
             val returnToToday = if (inboxTitle == null && date != today) Modifier.pressAction(label = "Return to today") {
                 scope.launch {
-                    val index = days.indexOfFirst { it.dateString == today }
-                    pager.scrollToPage(index / 7)
+                    pager.scrollToPage(todayIndex / 7)
                     onSelect(today)
                 }
             } else Modifier
@@ -214,7 +248,7 @@ private fun PlannerTopRail(
                 style = MaterialTheme.typography.titleLarge, color = colors.onSurface,
                 maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (inboxTitle == null) {
-                MicroLabel(days[selectedIndex].caption)
+                MicroLabel(days[visibleIndex].caption)
                 Spacer(Modifier.width(12.dp))
             }
             Box(
@@ -234,19 +268,28 @@ private fun PlannerTopRail(
                     for (index in page * 7 until (page + 1) * 7) {
                         val day = days[index]
                         val active = day.dateString == date
+                        val isToday = day.dateString == today
                         val fill = if (active) colors.primary else Color.Transparent
-                        Column(
-                            Modifier.weight(1f).semantics { selected = active; contentDescription = day.dateString }
+                        Box(
+                            Modifier.weight(1f).semantics {
+                                selected = active
+                                contentDescription = day.dateString
+                                if (isToday) stateDescription = "Today"
+                            }
                                 .pressAction(role = Role.Tab) { onSelect(day.dateString) }
-                                .background(fill, TileShape).padding(vertical = 8.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
+                                .background(fill, TileShape),
                         ) {
-                            Text(day.weekday, style = MaterialTheme.typography.labelSmall,
-                                fontSize = 10.sp, lineHeight = 14.sp, maxLines = 1,
-                                color = if (active) colors.onPrimary else colors.onSurfaceVariant)
-                            Text(day.number, style = MaterialTheme.typography.labelMedium,
-                                fontSize = 14.sp, lineHeight = 18.sp, letterSpacing = 0.sp,
-                                color = if (active) colors.onPrimary else colors.secondary)
+                            if (isToday) {
+                                Spacer(Modifier.matchParentSize().padding(2.dp).border(1.dp, colors.outline, TileShape))
+                            }
+                            Column(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                                Text(day.weekday, style = MaterialTheme.typography.labelSmall,
+                                    fontSize = 10.sp, lineHeight = 14.sp, maxLines = 1,
+                                    color = if (active) colors.onPrimary else colors.onSurfaceVariant)
+                                Text(day.number, style = MaterialTheme.typography.labelMedium,
+                                    fontSize = 14.sp, lineHeight = 18.sp, letterSpacing = 0.sp,
+                                    color = if (active) colors.onPrimary else colors.secondary)
+                            }
                         }
                     }
                 }
