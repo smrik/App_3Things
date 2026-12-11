@@ -4,6 +4,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performClick
@@ -28,12 +29,14 @@ class ArchivePriorityTest {
         compose.onNodeWithContentDescription("Quick capture").performClick()
         compose.onNodeWithTag("backlog_input_field").performTextInput("Collect keys")
         compose.onNodeWithText("Add task").performClick()
-        val dao = AppDatabase.getDatabase(compose.activity).taskDao()
-        runBlocking {
-            withTimeout(15_000) { dao.getBacklogTasks().first { rows -> rows.any { it.title == "Collect keys" } } }
+        compose.waitUntil(15_000) {
+            compose.onAllNodesWithText("INBOX · 1").fetchSemanticsNodes().isNotEmpty()
         }
         compose.onNodeWithContentDescription("Set priority 3").performClick()
-        compose.onNodeWithText("Focus").performClick()
+        compose.waitUntil(15_000) {
+            compose.onAllNodesWithText("Collect keys").fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithText("Collect keys").performClick()
         compose.waitUntil(15_000) {
             runCatching { compose.onNodeWithTag("complete_checkbox_3").performScrollTo().assertIsDisplayed() }.isSuccess
         }
@@ -52,6 +55,10 @@ class ArchivePriorityTest {
         }
         priority.assertIsDisplayed()
         compose.onNodeWithTag("complete_checkbox_1").performClick()
+        compose.waitUntil(15_000) {
+            compose.onAllNodesWithText("1 / 3 DONE").fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithTag("focus_slot_1").performClick()
         val clearCompleted = compose.onNodeWithTag("archive_button")
         compose.waitUntil(15_000) {
             runCatching { clearCompleted.performScrollTo().assertIsDisplayed() }.isSuccess

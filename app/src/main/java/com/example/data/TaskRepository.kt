@@ -11,6 +11,10 @@ class TaskRepository(private val taskDao: TaskDao) {
     fun getFocusTasksByDate(date: String): Flow<List<Task>> = taskDao.getFocusTasksByDate(date)
     suspend fun getFocusTasksByDateNow(date: String): List<Task> = taskDao.getFocusTasksByDateNow(date)
 
+    suspend fun promoteFromInbox(id: Int, date: String, slot: Int?) = taskDao.promoteFromInbox(id, date, slot)
+
+    suspend fun insertPriorityOrQueue(priority: Task) = taskDao.insertPriorityOrQueue(priority)
+
     suspend fun insert(task: Task) = taskDao.insertTask(task)
     suspend fun update(task: Task) = taskDao.updateTask(task)
     suspend fun delete(task: Task) = taskDao.deleteTask(task)

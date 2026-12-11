@@ -4,9 +4,9 @@ import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
+import androidx.activity.SystemBarStyle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
@@ -27,21 +27,15 @@ class MainActivity : ComponentActivity() {
         ActivityResultContracts.RequestPermission()
     ) { isGranted: Boolean ->
         if (isGranted) {
-            AppNotifier.updateNotificationAndWidget(this, viewModel.focusTasks.value)
+            AppNotifier.updateNotificationAndWidget(this, viewModel.dailyPriorities.value.tasks)
         }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val appearance = getSharedPreferences("appearance", MODE_PRIVATE)
-        val initialDark = appearance.getBoolean("dark", false)
-        fun updateBars(dark: Boolean) {
-            val transparent = android.graphics.Color.TRANSPARENT
-            val style = if (dark) SystemBarStyle.dark(transparent)
-                        else SystemBarStyle.light(transparent, android.graphics.Color.DKGRAY)
-            enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
-        }
-        updateBars(initialDark)
+        val preferences = getSharedPreferences("appearance", MODE_PRIVATE)
+        val initialDark = preferences.getBoolean("dark", preferences.getBoolean("oled_dark", false))
+        applySystemBars(initialDark)
 
         try {
             AppNotifier.createNotificationChannel(this)
@@ -61,15 +55,19 @@ class MainActivity : ComponentActivity() {
                     modifier = Modifier.fillMaxSize(),
                     color = MaterialTheme.colorScheme.background
                 ) {
-                    MainScreen(viewModel, dark = dark, onToggleTheme = {
+                    MainScreen(viewModel = viewModel, dark = dark, onToggleTheme = {
                         dark = !dark
-                        appearance.edit().putBoolean("dark", dark).apply()
-                        updateBars(dark)
+                        preferences.edit().putBoolean("dark", dark).apply()
+                        applySystemBars(dark)
                     })
                 }
             }
         }
     }
+
+    private fun applySystemBars(dark: Boolean) {
+        val clear = android.graphics.Color.TRANSPARENT
+        val style = if (dark) SystemBarStyle.dark(clear) else SystemBarStyle.light(clear, clear)
+        enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
+    }
 }
-
-

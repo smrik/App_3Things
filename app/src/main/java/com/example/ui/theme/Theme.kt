@@ -1,32 +1,37 @@
 package com.example.ui.theme
 
-import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.*
+import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.Shapes
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.unit.dp
+import com.example.ui.components.TileShape
 
-private val light = lightColorScheme(
-    background = Color(0xFFF4F5F7), surface = Color.White, surfaceContainerLow = Color(0xFFEAECEF),
-    surfaceVariant = Color(0xFFE2E5E9), outlineVariant = Color(0xFFCCD0D6),
-    onSurface = Color(0xFF09090B), onBackground = Color(0xFF09090B), primary = Color(0xFF09090B),
-    onPrimary = Color.White, onSurfaceVariant = Color(0xFF3F3F46), surfaceContainerHigh = Color.White
+private fun ColorScheme.withPalette(p: TonalPalette) = copy(
+    primary = p.ink, onPrimary = p.elevated, primaryContainer = p.recessed, onPrimaryContainer = p.ink,
+    secondary = p.secondaryInk, onSecondary = p.elevated,
+    secondaryContainer = p.elevated, onSecondaryContainer = p.ink,
+    tertiary = p.ink, onTertiary = p.elevated, tertiaryContainer = p.recessed, onTertiaryContainer = p.ink,
+    background = p.canvas, onBackground = p.ink, surface = p.elevated, onSurface = p.ink,
+    surfaceVariant = p.recessed, onSurfaceVariant = p.mutedInk, surfaceTint = p.elevated,
+    surfaceContainerLowest = p.recessed, surfaceContainerLow = p.recessed,
+    surfaceContainer = p.canvas, surfaceContainerHigh = p.elevated, surfaceContainerHighest = p.elevated,
+    inverseSurface = p.ink, inverseOnSurface = p.canvas, inversePrimary = p.canvas,
+    outline = p.mutedInk, outlineVariant = p.divider,
 )
-private val dark = darkColorScheme(
-    background = Color(0xFF121418), surface = Color(0xFF1C1F26), surfaceContainerLow = Color(0xFF090A0C),
-    surfaceVariant = Color(0xFF262A33), outlineVariant = Color(0xFF3B424D),
-    onSurface = Color(0xFFF4F5F7), onBackground = Color(0xFFF4F5F7), primary = Color(0xFFF4F5F7),
-    onPrimary = Color(0xFF121418), onSurfaceVariant = Color(0xFFA1A1AA), surfaceContainerHigh = Color(0xFF1C1F26)
-)
+
+private val LightColors = lightColorScheme().withPalette(LightPalette)
+private val DarkColors = darkColorScheme().withPalette(DarkPalette)
+
+private val StarkShapes = Shapes(TileShape, TileShape, TileShape, TileShape, TileShape)
 
 @Composable
-fun MyApplicationTheme(darkTheme: Boolean = isSystemInDarkTheme(), content: @Composable () -> Unit) {
-    val corner = RoundedCornerShape(2.dp)
+fun MyApplicationTheme(darkTheme: Boolean = false, content: @Composable () -> Unit) {
     MaterialTheme(
-        colorScheme = if (darkTheme) dark else light,
+        colorScheme = if (darkTheme) DarkColors else LightColors,
         typography = Typography,
-        shapes = Shapes(corner, corner, corner, corner, corner),
-        content = content
+        shapes = StarkShapes,
+        content = content,
     )
 }

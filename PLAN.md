@@ -18,7 +18,7 @@ The first milestone is a daily board that works offline and makes it easy to cho
 
 The board now uses one priority accent, shows the day number in the date selector and puts secondary task actions in a menu. The archive regression test exercises adding, completing and clearing a priority through the Android UI. The inbox query excludes archived tasks, including completed records created by earlier versions.
 
-The next layout check is a full board with long titles and expanded subtasks at large font sizes. The priorities and inbox currently compete for vertical space on short screens.
+The December 11 phone review covered the three-zone board at 320 dp and 393 dp in both themes. The next layout check covers long titles and expanded subtasks at large font sizes. [Today decision log](design/DESIGN.md#android-today-decision-log)
 
 ## Development environment
 

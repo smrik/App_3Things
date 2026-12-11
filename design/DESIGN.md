@@ -28,11 +28,11 @@ Use this specification as the authoritative design system for all frontend code,
 
 | Layer | Token | Light Mode | Dark Mode Parity | Usage Rule |
 | :--- | :--- | :--- | :--- | :--- |
-| **Surfaces** | `--bg-recessed` | `#EAECEF` | `#090A0C` | Sidebars, utility rails, table headers, secondary buttons |
+| **Surfaces** | `--bg-recessed` | `#EAECEF` | `#0B0C0E` | Sidebars, utility rails, table headers |
 | | `--bg-canvas` | `#F4F5F7` | `#121418` | Primary viewport / page background |
-| | `--bg-elevated` | `#FFFFFF` | `#1C1F26` | Content panels, inputs (on canvas), active tab indicator |
+| | `--bg-elevated` | `#FFFFFF` | `#1C1F26` | Content panels, inputs on canvas, secondary rail buttons |
 | | `--bg-hover` | `#E2E5E9` | `#262A33` | Row/item hover, secondary button hover |
-| | `--border-divider` | `#E2E5E9` | `#262A33` | **Internal horizontal row dividers ONLY** (tables/lists) |
+| | `--border-divider` | `#E2E5E9` | `#272B34` | **Internal horizontal row dividers ONLY** (tables/lists) |
 | **Ink** | `--ink-primary` | `#09090B` | `#F4F5F7` | Headings, primary text, primary CTA fill |
 | | `--ink-secondary` | `#3F3F46` | `#A1A1AA` | Body prose, standard table cells |
 | | `--ink-muted` | `#71717A` | `#71717A` | Mono metadata, timestamps, placeholders |
@@ -43,11 +43,7 @@ Use this specification as the authoritative design system for all frontend code,
 
 ### Structural zoning
 
-- Anchor day navigation and persistent actions in recessed rails. The selected date uses a filled active surface. Place actionable buttons on a raised tone relative to their rail.
-- Use canvas as the gutter between zones. Group the three priorities on one elevated panel and align index, title and completion control to shared columns. Use one physical-pixel hairline between adjacent rows and leave the panel perimeter open.
-- Set task names in Plex Sans at equal weight. Set the date stamp, section label and zero-padded tabular indices in Plex Mono. The order and indices communicate priority.
-- Give the completion control a filled tonal square and a visible check when complete. The whole row can be its touch target. Anchor Inbox at the centre of its rail and quick capture at the trailing edge.
-- Inspect both rendered palettes with real tasks. A viewer should be able to identify the navigation rail, list panel and action rail before reading the labels.
+On the mobile Today screen, recessed rails run edge to edge above and below the canvas. Three numbered slots share one elevated surface. Use the Android decision log below for the rail controls, slot geometry, motion and verification procedure.
 
 ### 3.2 Geometry & Elevation
 - `--radius-none`: `0px` (full-bleed structural panes, sidebars, table rows)
@@ -117,11 +113,11 @@ Use this specification as the authoritative design system for all frontend code,
   }
 
   [data-theme="dark"] {
-    --color-recessed: #090A0C;
+    --color-recessed: #0B0C0E;
     --color-canvas: #121418;
     --color-elevated: #1C1F26;
     --color-hover: #262A33;
-    --color-divider: #262A33;
+    --color-divider: #272B34;
     --color-ink: #F4F5F7;
     --color-ink-secondary: #A1A1AA;
   }
@@ -155,3 +151,23 @@ Use this specification as the authoritative design system for all frontend code,
   - Body row: `h-9 bg-elevated border-b border-divider hover:bg-canvas transition-colors duration-200 ease-tactile`
 - **Status Badge:**
   `inline-flex items-center gap-1.5 px-2 py-0.5 rounded-micro bg-recessed font-mono text-[11px] uppercase tracking-[0.05em] text-ink`
+
+## Android Today decision log
+
+### 2026-12-11 · Three zones on phones
+
+The date and capture controls stay in fixed rails so the three priorities have a stable position. The canvas below the card stays open even when the inbox grows. Android uses dp for geometry and sp for type.
+
+| Zone | Decision | Reason |
+| --- | --- | --- |
+| Top rail | Use a full-width recessed surface with square corners and 16 dp horizontal padding. Place Today, the selected date and a 28 dp theme toggle above seven equal Monday–Sunday tiles with 4 dp gaps. Fill the selected tile with primary ink and use the elevated surface color for its text. | The selected date stays distinguishable in either theme. The date strip provides navigation without a separate app bar. |
+| Viewport | Inset content by 16 dp with 24 dp above the meta header and 8 dp between the header and card. Place all three 56 dp rows in one elevated card with 2 dp corners and two internal 1 dp dividers. Keep each slot in numerical order, including empty slots. | Completing or assigning a task preserves the position of every other slot. |
+| Bottom rail | Use 16 dp horizontal and 12 dp vertical padding. Put the 40 dp-high elevated `INBOX · N` button at the leading edge and the 40 dp square primary quick-add button at the trailing edge. | Full inbox access and one-tap capture stay available at every list length. |
+
+**Type and completion.** Today uses IBM Plex Sans at 22 sp and weight 600 with −0.02 em tracking. Task titles use 15 sp regular, truncate to one line, and show muted ink with a strikethrough when completed. Plex Mono carries the date, ranks and progress. The metadata uses 11 sp with 0.06 em tracking. Each 12 sp rank has a fixed 20 dp column. Progress combines three square-ended 12 × 2 dp ticks with 4 dp gaps and the live `X / 3 DONE` count.
+
+**Task controls.** Each row has 16 dp side insets and 12 dp gaps. A filled slot has an 18 dp checkbox at the trailing edge. An empty slot uses muted “Choose from inbox” text and a 16 dp plus on the same surface. Choosing a task fills that exact slot. When the inbox is empty, the user can create a priority there directly. Task details hold notes, subtasks and Clear completed. Clearing a completed priority preserves its history and keeps it out of the actionable inbox.
+
+**Contrast and motion.** Light is the default and the app remembers the selected theme. The active day and checked box switch their fill and ink together so the first frame remains legible. Icons use a 1.5 dp stroke with square caps and miter joins. Buttons translate down 1 dp on press using 200 ms and `cubic-bezier(0.22, 1, 0.36, 1)`. Transparent system bars use the selected theme’s icon contrast so the recessed rail extends behind three-button navigation.
+
+**Review.** Two reviewers inspected both themes at 320 dp and 393 dp. Frame checks caught a previous day’s task briefly appearing under a newly selected date. The date, rows and completion count now come from the same state update. To reproduce the four phone previews, run `./gradlew :app:testDebugUnitTest --tests com.example.TodayRenderTest --rerun-tasks` and open the PNGs in `app/build/outputs/previews/`.

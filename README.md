@@ -39,4 +39,4 @@ the package ID and release certificate stable across releases.
 
 ## Visual design
 
-Use [Stark Tonal Precision](design/DESIGN.md) for the Android app, widget and design mockups. On the daily board, keep the three numbered tasks, a subtle fill behind the selected date, and a centred Inbox button with a separate quick-capture action. The board starts in Stark Light. Tap DARK or LIGHT in the date header to switch the board and system bars. The app remembers the selection.
+The daily board starts in Stark Light. The sun or moon button in the date rail switches themes and remembers the choice. Three numbered priorities share one card. The bottom rail holds Inbox on the left and quick capture on the right. [Design system and Today decision log](design/DESIGN.md#android-today-decision-log)
