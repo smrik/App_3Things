@@ -1,6 +1,15 @@
-# 3 Things
+---
+layout: DocsHome
+title: Documentation
+sidebar: false
+search: false
+---
+
+# Project overview
 
 3 Things helps you choose up to three priorities for a day. You can start with one. The Android app works offline without an account.
+
+[Using 3 Things](using-3-things.md) · [Install or update](../README.md#install-or-update-with-obtainium) · [Run docs](writing.md#run-the-docs)
 
 **Current work · Build** — [Recover unfinished tasks after missed days](../PLAN.md#next-change). The [Android release](https://github.com/smrik/App_3Things/releases/tag/v1.0.12) uses a local database. The separate MCP prototype cannot read or change that database.
 
@@ -9,15 +18,17 @@
 ```mermaid
 flowchart TD
     Capture["Quick add"] --> Inbox["One Inbox"]
-    Inbox --> Choose{"Free slot on the chosen day?"}
-    Choose -->|Yes| Plan["Choose a slot from 1 to 3"]
-    Choose -->|No| Keep["Keep the task in Inbox"]
+    Inbox --> Choose{"Free slot?"}
+    Choose -->|Yes| Plan["Choose slot 1, 2 or 3"]
+    Choose -->|No| Keep["Keep in Inbox"]
     Plan --> Done{"Completed?"}
-    Done -->|Yes| Visible["Keep it visible until cleared"]
-    Visible --> Clear["Free the slot and keep the completion"]
-    Done -->|Still open on a past day| Recover["Planned change · Return it to Inbox once"]
+    Done -->|Yes| Visible["Keep visible until cleared"]
+    Visible --> Clear["Keep the completion record"]
+    Done -->|Past day, still open| Recover["Planned · Return to Inbox"]
     Recover --> Inbox
 ```
+
+If the day is full, the task stays in Inbox. Clearing a completed priority frees its slot and keeps the record. Automatic recovery of unfinished work is planned.
 
 [Read the full task rules](project/product.md#daily-planning) or [compare the current and planned data paths](project/architecture.md#what-runs-today).
 

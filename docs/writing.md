@@ -2,6 +2,22 @@
 
 Lead with what the reader can do. Use short sentences and the labels people see in the app. Write **Inbox** for the single queue, **planned day** for the day someone wants to work and **deadline** for when the task is due.
 
+## Run the docs
+
+Install Node.js 22 or 24 with npm. From the repository root, run `node docs/launch/open-docs.mjs`. The launcher installs dependencies when needed and opens VitePress in the browser. Edit a Markdown file, save it and check the page. Press Ctrl+C to stop.
+
+For a reproducible installation and a production check, run
+
+```sh
+npm --prefix docs ci
+npm --prefix docs run build
+npm --prefix docs run preview
+```
+
+Open the address printed by VitePress. Check the home page, navigation, search and diagrams in both themes. The generated site lives in `docs/.vitepress/dist/`.
+
+The site reads the roadmap, design guide and Android release instructions from the existing repository files. Edit those sources directly. The sidebar in `docs/.vitepress/config.mjs` also supplies the home page links.
+
 ## Choose a home
 
 | If you changed… | Update |

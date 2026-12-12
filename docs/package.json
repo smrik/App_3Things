@@ -1,0 +1,14 @@
+{
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vitepress dev",
+    "docs:open": "vitepress dev --open",
+    "build": "vitepress build",
+    "preview": "vitepress preview"
+  },
+  "devDependencies": {
+    "beautiful-mermaid": "1.1.3",
+    "vitepress": "1.6.4"
+  }
+}

@@ -4,6 +4,13 @@ Choose up to three priorities for a day. Start with one. The Android planner wor
 
 [Project docs](docs/index.md) · [Install and run](docs/getting-started.md) · [Roadmap](PLAN.md) · [Design](design/DESIGN.md#android-today-decision-log)
 
+## Open the live docs
+
+With Node.js 22 or 24 and npm installed, open the launcher in a local checkout. Use [Windows](docs/launch/Open%20Docs.cmd) or [macOS and Linux](docs/launch/Open%20Docs.command). From a terminal, run `node docs/launch/open-docs.mjs`.
+
+The first run installs VitePress inside `docs/`. Keep the terminal open for live updates. Press Ctrl+C to stop the server. [Build the site](docs/writing.md#run-the-docs).
+
+<!-- #region android -->
 ## Install or update with Obtainium
 
 Install [Obtainium](https://github.com/ImranR98/Obtainium/releases), choose **Add app**, and enter
@@ -36,6 +43,8 @@ passwords out of commits, release assets, and chat.
 A push to `main` or a manual Build run on `main` can publish the signed APK and `SHA256SUMS`
 after host and device tests. The version code is the first-parent commit count plus one. Keep
 `main` history forward-only and follow the [release checks](docs/project/workflow.md#ship).
+
+<!-- #endregion android -->
 
 ## Visual design
 
