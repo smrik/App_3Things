@@ -98,6 +98,19 @@ class PhoneAssistantTest {
         }
     }
 
+    @Test fun unreadableStepsNeverBecomeSharedText() = runBlocking {
+        board = listOf(task.copy(subtasks = """["Read",null]"""), Task(2, "Inbox"))
+        val link = phone()
+        link.connect(api.invite, shareSteps = true)
+        assertEquals("Inbox", api.exchanges.single().single().title)
+        assertNotNull(link.state.value.error)
+        link.disconnect()
+        api.revoked = false
+        link.connect(api.invite, shareSteps = false)
+        assertEquals(2, api.exchanges.last().size)
+        assertTrue(api.exchanges.last().all { it.steps.isEmpty() })
+    }
+
     @Test fun thePilotLimitKeepsTodaysWorkAndReportsOmittedItems() = runBlocking {
         board = (1..1002).map { Task(10 + it, "Inbox $it") } + task
         val link = phone()
@@ -116,7 +129,7 @@ class PhoneAssistantTest {
         val snapshot = link.state.value
         assertEquals(api.proposal, snapshot.draftFor(task.copy(notes = "Changed locally")))
         val changed = listOf(task.copy(focusSlot = 3), task.copy(isCompleted = true),
-            task.copy(targetDate = "2035-01-02"), task.copy(title = "Other title"),
+            task.copy(targetDate = "2035-01-02"), task.copy(title = "Other title"), task.copy(deadline = "2035-01-01"),
             task.copy(id = 42), task.copy(dateCreated = task.dateCreated + 1), task.copy(subtasks = "[]"))
         for (next in changed) {
             assertNull(snapshot.draftFor(next))

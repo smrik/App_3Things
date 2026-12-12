@@ -64,7 +64,7 @@ class MissedPrioritiesTest {
         assertEquals(1, dao.recoverMissedPriorities("2026-03-01"))
         assertEquals(existing.toSet(), dao.getFocusTasks().first().toSet())
         assertEquals(listOf(today), dao.getFocusTasksByDateNow("2026-03-01"))
-        assertEquals(listOf(future), dao.getFocusTasksByDate("2026-03-02").first())
+        assertEquals(listOf(future), dao.getFocusTasksByDateNow("2026-03-02"))
         assertFalse(dao.promoteFromInbox(past.id, "2026-03-01", 1))
         assertEquals(past.id, dao.getBacklogTasks().first().single().id)
     }

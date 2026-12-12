@@ -4,6 +4,7 @@ import android.util.AtomicFile
 import com.example.data.Task
 import com.example.data.asciiDigits
 import com.example.data.localDay
+import com.example.data.matchesStepSnapshot
 import com.example.data.readSteps
 import java.io.DataInputStream
 import java.io.DataOutputStream
@@ -33,13 +34,7 @@ internal data class PhoneState(
     val disconnectPending: Boolean = false,
 ) {
     val draftCount get() = pending.size
-    fun draftFor(task: Task): PhoneDraft? = pending.firstOrNull {
-        val snapshot = it.task
-        !task.isCompleted && task.isFocus == snapshot.isFocus && task.deadline == snapshot.deadline &&
-            task.id == snapshot.id && task.dateCreated == snapshot.dateCreated &&
-            task.title == snapshot.title && task.focusSlot == snapshot.focusSlot &&
-            task.targetDate == snapshot.targetDate && task.subtasks == snapshot.subtasks
-    }?.draft
+    fun draftFor(task: Task): PhoneDraft? = pending.firstOrNull { task.matchesStepSnapshot(it.task) }?.draft
 }
 
 // Keep the phone secret and a separate, never transmitted key in private no-backup storage.
@@ -186,9 +181,9 @@ internal class PhoneAssistant(
         val rows = mutableListOf<PhoneTask>()
         val slots = mutableSetOf<Pair<String?, Int>>()
         // Reserve space for the envelope, separators and acknowledgements.
-        var budget = 2 * 1024 * 1024 - 4096
+        var budget = MAX_REQUEST_BYTES - 4096
         for (task in tasks) {
-            if (rows.size == 1000) break
+            if (rows.size == MAX_PHONE_TASKS) break
             val row = PhoneTask(session.reference(task), task.title, task.targetDate?.asciiDigits(),
                 task.focusSlot, task.deadline?.asciiDigits(), task.isCompleted, task.completedDay?.asciiDigits(),
                 if (session.shareSteps) task.readSteps() ?: continue else emptyList(),

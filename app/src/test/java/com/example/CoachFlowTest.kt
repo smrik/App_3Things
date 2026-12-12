@@ -174,6 +174,8 @@ class CoachFlowTest {
 
     @Test fun staleReviewCannotOverwriteNewerStepsOrRestoreAnOldAssignment() = runBlocking(Dispatchers.IO) {
         assertFalse(dao.saveSteps(task.copy(dateCreated = task.dateCreated - 1), """["Reused ID"]"""))
+        assertFalse(dao.saveSteps(task.copy(deadline = "2035-01-02"), """["Old deadline"]"""))
+        assertFalse(dao.saveSteps(task.copy(focusSlot = 1), """["Old slot"]"""))
         assertTrue(dao.saveSteps(task, """["New"]"""))
         assertFalse(dao.saveSteps(task, """["Stale"]"""))
         val snapshot = dao.findTask(task.id)!!

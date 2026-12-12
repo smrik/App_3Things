@@ -15,6 +15,7 @@ import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
+import com.example.data.CHECKED_STEP
 import com.example.data.Task
 import com.example.data.readSteps
 import com.example.ui.components.*
@@ -72,7 +73,7 @@ internal fun TaskDetails(
                     }
                     if (!subtasks.isNullOrEmpty()) Spacer(Modifier.height(12.dp))
                     subtasks.orEmpty().forEachIndexed { index, subtask ->
-                        val checked = subtask.startsWith("✓ ")
+                        val checked = subtask.startsWith(CHECKED_STEP)
                         Row(
                             Modifier.fillMaxWidth().semantics { toggleableState = ToggleableState(checked) }
                                 .pressAction(enabled = !task.isCompleted, role = Role.Checkbox) { onSubtask(index) }
@@ -81,7 +82,7 @@ internal fun TaskDetails(
                         ) {
                             TaskCheck(checked)
                             Spacer(Modifier.width(10.dp))
-                            Text(subtask.removePrefix("✓ "), style = MaterialTheme.typography.bodyMedium)
+                            Text(subtask.removePrefix(CHECKED_STEP), style = MaterialTheme.typography.bodyMedium)
                         }
                     }
                     Spacer(Modifier.height(16.dp))

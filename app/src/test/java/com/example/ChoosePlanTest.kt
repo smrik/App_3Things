@@ -11,9 +11,8 @@ import androidx.test.core.app.ApplicationProvider
 import com.example.data.AppDatabase
 import com.example.data.PlanSuggestions
 import com.example.data.Task
-import com.example.data.TaskRepository
-import com.example.ui.ChoosePlan
 import com.example.data.readSteps
+import com.example.ui.ChoosePlan
 import com.example.ui.theme.MyApplicationTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -37,7 +36,6 @@ class ChoosePlanTest {
         ApplicationProvider.getApplicationContext(), AppDatabase::class.java,
     ).build()
     private val dao = db.taskDao()
-    private val repository = TaskRepository(dao)
     private val day = "2030-01-03"
     private val existing = Task(
         id = 1, title = "Finished earlier", targetDate = day, isFocus = true,
@@ -146,10 +144,10 @@ class ChoosePlanTest {
     @Test fun rapidTapsFromOneSnapshotToggleDuplicateLabelsByPosition() = runBlocking(Dispatchers.IO) {
         val snapshot = existing.copy(isCompleted = false, subtasks = """["Call","Call","✓ Call"]""")
         dao.updateTask(snapshot)
-        val changes = (0..2).map { async { repository.toggleSubtask(snapshot, it) } }.awaitAll()
+        val changes = (0..2).map { async { dao.toggleSubtask(snapshot, it) } }.awaitAll()
         assertTrue(changes.all { it })
         assertEquals(listOf("✓ Call", "✓ Call", "Call"), dao.findTask(snapshot.id)!!.readSteps())
-        assertTrue(repository.toggleSubtask(snapshot, 1))
+        assertTrue(dao.toggleSubtask(snapshot, 1))
         assertEquals(listOf("✓ Call", "Call", "Call"), dao.findTask(snapshot.id)!!.readSteps())
     }
 
@@ -165,18 +163,18 @@ class ChoosePlanTest {
         )
         for (latest in revisions) {
             dao.updateTask(latest)
-            assertFalse(repository.toggleSubtask(snapshot, 0))
+            assertFalse(dao.toggleSubtask(snapshot, 0))
             assertEquals(latest, dao.findTask(snapshot.id))
         }
     }
 
     @Test fun capacityLossAndCompetingApprovalsNeverCreateAPartialPlan() = runBlocking(Dispatchers.IO) {
-        assertFalse(repository.applyPlan(day, listOf(urgent, urgent)))
-        assertFalse(repository.applyPlan(day, listOf(existing)))
-        assertFalse(repository.applyPlan("2030-02-29", listOf(urgent)))
-        val approvals = List(3) { async { repository.applyPlan(day, listOf(urgent, next)) } }
+        assertFalse(dao.applyPlan(day, listOf(urgent, urgent)))
+        assertFalse(dao.applyPlan(day, listOf(existing)))
+        assertFalse(dao.applyPlan("2030-02-29", listOf(urgent)))
+        val approvals = List(3) { async { dao.applyPlan(day, listOf(urgent, next)) } }
         assertEquals(1, approvals.awaitAll().count { it })
-        assertFalse(repository.applyPlan(day, listOf(oldest)))
+        assertFalse(dao.applyPlan(day, listOf(oldest)))
         assertEquals(listOf(oldest), dao.getBacklogTasks().first())
         assertEquals(listOf(1, 2, 3), dao.getFocusTasksByDateNow(day).mapNotNull { it.focusSlot }.sorted())
     }
@@ -188,7 +186,7 @@ class ChoosePlanTest {
                 if (reviewing) {
                     ChoosePlan(inbox, listOf(existing), day, today = "2030-01-02", onDismiss = { reviewing = false }) {
                         confirmations++
-                        repository.applyPlan(day, it)
+                        dao.applyPlan(day, it)
                     }
                 }
             }

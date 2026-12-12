@@ -8,8 +8,8 @@ import com.example.ai.LocalCoach
 import com.example.assistant.HttpPhoneApi
 import com.example.assistant.PhoneAssistant
 import com.example.data.AppDatabase
+import com.example.data.CHECKED_STEP
 import com.example.data.Task
-import com.example.data.TaskRepository
 import com.example.data.asciiDigits
 import com.example.data.isPlannedFor
 import com.example.data.localDay
@@ -20,14 +20,15 @@ import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 
 class TaskViewModel(application: Application) : AndroidViewModel(application) {
-    private val repository: TaskRepository
-    
+    private val database = AppDatabase.getDatabase(application)
+    private val dao = database.taskDao()
+
     val dailyPriorities: StateFlow<DailyPriorities>
     val backlogTasks: StateFlow<List<Task>>
     val completedTasks: StateFlow<List<Task>>
 
     internal val coach by lazy { LocalCoach(application) }
-    internal val assistant: PhoneAssistant
+    internal val assistant = PhoneAssistant(application.noBackupFilesDir, HttpPhoneApi()) { dao.getAllTasks().first() }
 
     private val today = MutableStateFlow(localDay())
     private val selectedDate = MutableStateFlow(today.value)
@@ -39,12 +40,7 @@ class TaskViewModel(application: Application) : AndroidViewModel(application) {
     internal val undoMessageEvent = _undoMessageEvent.asSharedFlow()
 
     init {
-        val database = AppDatabase.getDatabase(application)
-        val taskDao = database.taskDao()
-        repository = TaskRepository(taskDao)
-        assistant = PhoneAssistant(application.noBackupFilesDir, HttpPhoneApi()) { repository.allTasks.first() }
-
-        val scheduledTasks = repository.focusTasks.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+        val scheduledTasks = dao.getFocusTasks().stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
         dailyPriorities = combine(selectedDate, scheduledTasks) { date, scheduled ->
             DailyPriorities(date, scheduled.filter { it.isPlannedFor(date) })
         }.stateIn(
@@ -53,13 +49,13 @@ class TaskViewModel(application: Application) : AndroidViewModel(application) {
             initialValue = DailyPriorities(selectedDate.value, emptyList())
         )
 
-        backlogTasks = repository.backlogTasks.stateIn(
+        backlogTasks = dao.getBacklogTasks().stateIn(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(5000),
             initialValue = emptyList()
         )
 
-        completedTasks = repository.completedTasks.stateIn(
+        completedTasks = dao.getCompletedTasks().stateIn(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(5000),
             initialValue = emptyList()
@@ -81,7 +77,7 @@ class TaskViewModel(application: Application) : AndroidViewModel(application) {
 
     // Observe invalidations only. An unpaired phone never loads its task list for the connector.
     internal fun watchPhone(link: PhoneAssistant) = viewModelScope.launch {
-        val changes = AppDatabase.getDatabase(getApplication()).invalidationTracker.createFlow("tasks")
+        val changes = database.invalidationTracker.createFlow("tasks")
         combine(today, changes) { _, _ -> Unit }.conflate().collect { link.refresh() }
     }
 
@@ -94,7 +90,7 @@ class TaskViewModel(application: Application) : AndroidViewModel(application) {
         val day = localDay()
         today.value = day
         viewModelScope.launch {
-            repository.recoverMissedPriorities(day)
+            dao.recoverMissedPriorities(day)
             com.example.Reminders.refresh(getApplication())
         }
         return day
@@ -113,11 +109,11 @@ class TaskViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             _capture.value = try {
                 if (slot == null) {
-                    repository.insertInboxTasks(batch)
+                    dao.insertInboxTasks(batch)
                     CaptureState.Saved
                 } else {
                     val priority = batch.single().copy(isFocus = true, focusSlot = slot, targetDate = day)
-                    if (repository.insertPriorityOrQueue(priority)) CaptureState.Saved else CaptureState.Queued
+                    if (dao.insertPriorityOrQueue(priority)) CaptureState.Saved else CaptureState.Queued
                 }
             } catch (_: android.database.sqlite.SQLiteException) {
                 CaptureState.Failed
@@ -130,20 +126,20 @@ class TaskViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun setDeadline(task: Task, deadline: String?) {
-        viewModelScope.launch { repository.setDeadline(task.id, deadline) }
+        viewModelScope.launch { dao.setDeadline(task.id, deadline) }
     }
 
     suspend fun promoteTask(task: Task, slot: Int? = null): Boolean =
-        repository.promoteFromInbox(task.id, dailyPriorities.value.date, slot)
+        dao.promoteFromInbox(task.id, dailyPriorities.value.date, slot)
 
     suspend fun replacePriority(task: Task, occupant: Task): Boolean =
-        occupant.isPlannedFor(dailyPriorities.value.date) && repository.replaceFromInbox(task.id, occupant)
+        occupant.isPlannedFor(dailyPriorities.value.date) && dao.replaceFromInbox(task.id, occupant)
 
     fun demoteTask(task: Task) {
         viewModelScope.launch {
-            if (repository.moveToInbox(task)) {
+            if (dao.moveToInbox(task)) {
                 _undoMessageEvent.emit(UndoAction("Moved \"${task.title}\" to Inbox") {
-                    repository.restorePriority(task)
+                    dao.restorePriority(task)
                 })
             }
         }
@@ -151,9 +147,9 @@ class TaskViewModel(application: Application) : AndroidViewModel(application) {
 
     fun toggleCompletion(task: Task) {
         viewModelScope.launch {
-            if (repository.setCompleted(task, !task.isCompleted) && !task.isCompleted) {
+            if (dao.setCompleted(task, !task.isCompleted) && !task.isCompleted) {
                 _undoMessageEvent.emit(UndoAction("Completed \"${task.title}\"") {
-                    repository.setCompleted(task, false)
+                    dao.setCompleted(task, false)
                 })
             }
         }
@@ -161,9 +157,9 @@ class TaskViewModel(application: Application) : AndroidViewModel(application) {
 
     fun deleteTask(task: Task) {
         viewModelScope.launch {
-            val deleted = repository.deleteFromInbox(task.id) ?: return@launch
+            val deleted = dao.deleteFromInbox(task.id) ?: return@launch
             _undoMessageEvent.emit(UndoAction("Deleted \"${deleted.title}\"") {
-                repository.insert(deleted)
+                dao.insertTask(deleted)
             })
         }
     }
@@ -174,7 +170,7 @@ class TaskViewModel(application: Application) : AndroidViewModel(application) {
 
     fun archiveCompletedFocusTasks() {
         val day = dailyPriorities.value.date
-        viewModelScope.launch { repository.archiveCompleted(day) }
+        viewModelScope.launch { dao.archiveCompleted(day) }
     }
 
     fun selectDate(date: String) {
@@ -187,7 +183,7 @@ class TaskViewModel(application: Application) : AndroidViewModel(application) {
 
     private fun moveFocusSlot(task: Task, offset: Int) {
         val slot = task.focusSlot ?: return
-        viewModelScope.launch { repository.reorderPriority(task, slot + offset) }
+        viewModelScope.launch { dao.reorderPriority(task, slot + offset) }
     }
 
     fun moveToNextDay(task: Task) {
@@ -198,7 +194,7 @@ class TaskViewModel(application: Application) : AndroidViewModel(application) {
             time = date
             add(Calendar.DATE, 1)
         }
-        viewModelScope.launch { repository.movePriorityToDay(task, format.format(calendar.time)) }
+        viewModelScope.launch { dao.movePriorityToDay(task, format.format(calendar.time)) }
     }
 
     fun getCalendarDays(): List<DayState> {
@@ -220,17 +216,17 @@ class TaskViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     internal suspend fun applyPlan(day: String, tasks: List<Task>): Boolean =
-        day == dailyPriorities.value.date && repository.applyPlan(day, tasks)
+        day == dailyPriorities.value.date && dao.applyPlan(day, tasks)
 
     internal suspend fun saveSteps(task: Task, steps: List<String>): Boolean {
-        if (steps.any { it.removePrefix("✓ ").isBlank() }) return false
-        return repository.saveSteps(task, org.json.JSONArray(steps).toString())
+        if (steps.any { it.removePrefix(CHECKED_STEP).isBlank() }) return false
+        return dao.saveSteps(task, org.json.JSONArray(steps).toString())
     }
 
     fun toggleSubtask(task: Task, index: Int) {
         viewModelScope.launch {
             val message = try {
-                if (repository.toggleSubtask(task, index)) return@launch
+                if (dao.toggleSubtask(task, index)) return@launch
                 "The task changed. Check the latest steps."
             } catch (_: android.database.sqlite.SQLiteException) {
                 "Couldn’t save this step. Try again."

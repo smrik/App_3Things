@@ -2,6 +2,7 @@ package com.example.assistant
 
 import android.util.JsonReader
 import android.util.JsonToken
+import com.example.data.stepKey
 import java.io.IOException
 import java.io.StringReader
 import java.util.concurrent.TimeUnit
@@ -46,8 +47,8 @@ private val draftId = Regex("[0-9a-f]{32}")
 private val dateSyntax = Regex("[0-9]{4}-[0-9]{2}-[0-9]{2}")
 private val unsafe = Regex("""[\p{Cc}\p{Cs}\u2028\u2029\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]""")
 private val unsafeNotes = Regex("""(?![\t\r\n])${unsafe.pattern}""")
-private val whitespace = Regex("\\s+")
-private const val MAX_REQUEST_BYTES = 2 * 1024 * 1024
+internal const val MAX_PHONE_TASKS = 1000
+internal const val MAX_REQUEST_BYTES = 2 * 1024 * 1024
 private const val MAX_RESPONSE_BYTES = 16_384L
 
 // Reject credentials, paths and encoded separators before OkHttp can normalize them.
@@ -125,7 +126,7 @@ internal class HttpPhoneApi(client: OkHttpClient = OkHttpClient()) : PhoneApi {
     override suspend fun sync(
         link: PhoneLink, today: String, tasks: List<PhoneTask>, dismissed: List<String>,
     ): List<PhoneDraft> = withContext(Dispatchers.IO) {
-        verify(validDay(today) && tasks.size <= 1000 && dismissed.size <= 3)
+        verify(validDay(today) && tasks.size <= MAX_PHONE_TASKS && dismissed.size <= 3)
         val seen = dismissed.toMutableSet()
         verify(seen.size == dismissed.size && seen.all(draftId::matches))
         val open = mutableMapOf<String, Boolean>()
@@ -236,6 +237,6 @@ private fun JsonReader.draft(): PhoneDraft {
     }
     endObject()
     verify(draftId.matches(id) && reference.matches(ref) && steps.isNotEmpty())
-    verify(steps.distinctBy { it.trimEnd('.', '!', '?').replace(whitespace, " ").lowercase() }.size == steps.size)
+    verify(steps.distinctBy { it.stepKey() }.size == steps.size)
     return PhoneDraft(id, ref, steps)
 }

@@ -6,7 +6,7 @@ Room holds the phone’s tasks. The standard MCP prototype has a separate store.
 
 | Component | Current behavior | Implementation |
 | --- | --- | --- |
-| Android v1.0.12 | Compose displays one selected day. The view model observes Room through the repository. | [MainScreen](../../app/src/main/java/com/example/ui/MainScreen.kt) → [TaskViewModel](../../app/src/main/java/com/example/ui/TaskViewModel.kt) → [TaskRepository](../../app/src/main/java/com/example/data/TaskRepository.kt) → [TaskDao](../../app/src/main/java/com/example/data/TaskDao.kt) |
+| Android development build | Compose displays one selected day. The view model observes Room directly. | [MainScreen](../../app/src/main/java/com/example/ui/MainScreen.kt) → [TaskViewModel](../../app/src/main/java/com/example/ui/TaskViewModel.kt) → [TaskDao](../../app/src/main/java/com/example/data/TaskDao.kt) |
 | Storage in v1.0.12 | Room v3 uses integer IDs. A task stores title, notes, JSON subtasks, creation and completion times, focus state, slot and planned date. There is no separate deadline. | [Task](../../app/src/main/java/com/example/data/Task.kt) · [AppDatabase](../../app/src/main/java/com/example/data/AppDatabase.kt) |
 | Today in v1.0.12 | The counter uses `X / 3`. Inbox offers a manual action for yesterday’s unfinished work. It fills free slots today before sending surplus to Inbox. The widget and notification receive the selected day’s tasks. | [Priority rows](../../app/src/main/java/com/example/ui/Priorities.kt) · [Notifications](../../app/src/main/java/com/example/AppNotifier.kt) |
 | Breakdown in v1.0.12 | With an API key, this release could send the title and notes to Google. The development build uses local matching. Android system backup is enabled separately. | [Released Gemini client](https://github.com/smrik/App_3Things/blob/v1.0.12/app/src/main/java/com/example/data/GeminiApi.kt) · [Manifest](../../app/src/main/AndroidManifest.xml) |
@@ -19,7 +19,9 @@ Room holds the phone’s tasks. The standard MCP prototype has a separate store.
 
 The [date helpers](../../app/src/main/java/com/example/data/PlannerDates.kt) generate Gregorian `YYYY-MM-DD` keys. They interpret legacy decimal digits for comparisons and skip malformed dates. They use UTC only to validate calendar dates and add a day. The device time zone determines today.
 
-The widget and notification follow today even while browsing. Reordering or moving a priority checks its saved slot inside a transaction. Saving an edited breakdown checks the original priority, title and prior steps in a transaction. A draft left open over midnight cannot restore a past assignment.
+The widget and notification follow today even while browsing. Room checks assignments inside transactions. Planning and moves use [the same free slots](../../app/src/main/java/com/example/data/PlanSuggestions.kt).
+
+The phone draft lookup and the final Room save use [the same task comparison](../../app/src/main/java/com/example/data/Task.kt). A change to identity, title, assignment, deadline, completion or steps blocks the save. The editor keeps a snapshot without notes and writes only the steps. A draft left open over midnight cannot restore a recovered assignment. A malformed step list stays untouched. If sharing steps is enabled, the phone skips that task and reports the omission.
 
 **Upgrade a populated phone.** [Room](../../app/src/main/java/com/example/data/AppDatabase.kt) exports its schemas and migrates [v3](../../app/schemas/com.example.data.AppDatabase/3.json) to [v4](../../app/schemas/com.example.data.AppDatabase/4.json) without destructive fallback. The [upgrade test](../../app/src/test/java/com/example/TaskMigrationTest.kt) creates a populated v3 file, migrates it and reopens it after changing time zones. Keep the package ID and signing certificate stable for in-place upgrades.
 

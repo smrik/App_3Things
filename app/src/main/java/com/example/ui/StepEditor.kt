@@ -22,18 +22,14 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.example.MAX_DRAFT_CHARS
+import com.example.data.CHECKED_STEP
+import com.example.data.stepKey
 import com.example.ui.components.*
 import java.io.Serializable
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
 internal enum class StepMode { Start, Manual, Assistant }
-
-private const val CHECKED = "✓ "
-private val whitespace = Regex("\\s+")
-
-private fun String.stepKey() = trim().removePrefix(CHECKED).trim().trimEnd('.', '!', '?')
-    .replace(whitespace, " ").lowercase()
 
 private enum class StepError(val message: String) {
     TooLong("The list is too long. Shorten or remove a step."),
@@ -42,7 +38,7 @@ private enum class StepError(val message: String) {
 
 // Keep completion separate from editable text, even when two rows have the same title.
 private data class DraftStep(val id: Int, val text: String, val done: Boolean = false) : Serializable {
-    fun encoded() = (if (done) CHECKED else "") + text.trim()
+    fun encoded() = (if (done) CHECKED_STEP else "") + text.trim()
 }
 
 @Composable
@@ -61,7 +57,7 @@ internal fun StepEditor(
     val savedKeys = remember(retained) { retained.mapTo(mutableSetOf()) { it.stepKey() } }
     val choices = remember(initial, mode, savedKeys) {
         if (mode == StepMode.Manual) initial else initial
-            .map { it.trim().removePrefix(CHECKED).trim() }
+            .map { it.trim().removePrefix(CHECKED_STEP).trim() }
             .filter { it.isNotBlank() && it.stepKey() !in savedKeys }
             .distinctBy { it.stepKey() }
     }
@@ -69,7 +65,7 @@ internal fun StepEditor(
     var steps by rememberSaveable(taskTitle, mode) {
         val visible = if (mode == StepMode.Start) choices.take(1) else choices
         mutableStateOf(visible.ifEmpty { listOf("") }.mapIndexed { index, text ->
-            DraftStep(index, text.removePrefix(CHECKED), text.startsWith(CHECKED))
+            DraftStep(index, text.removePrefix(CHECKED_STEP), text.startsWith(CHECKED_STEP))
         })
     }
     var focusId by remember { mutableStateOf<Int?>(null) }
@@ -84,7 +80,7 @@ internal fun StepEditor(
     val clearing = mode == StepMode.Manual && initial.isNotEmpty() && steps.isEmpty()
     // The full list becomes part of the task snapshot on the next edit. Count
     // both previously saved text and suggestions revealed without typing.
-    val totalLength = retainedLength + steps.sumOf { it.text.length + if (it.done) CHECKED.length else 0 }
+    val totalLength = retainedLength + steps.sumOf { it.text.length + if (it.done) CHECKED_STEP.length else 0 }
     val tooLong = totalLength > MAX_DRAFT_CHARS || error == StepError.TooLong
     val ready = clearing || (steps.isNotEmpty() && steps.all { it.text.isNotBlank() } && !duplicate && !tooLong)
     val title = when {
@@ -152,7 +148,7 @@ internal fun StepEditor(
                                         error = StepError.TooLong
                                     } else {
                                         error = null
-                                        val updated = step.copy(text = value.trimStart().removePrefix(CHECKED))
+                                        val updated = step.copy(text = value.trimStart().removePrefix(CHECKED_STEP))
                                         steps = steps.map { if (it.id == step.id) updated else it }
                                     }
                                 },

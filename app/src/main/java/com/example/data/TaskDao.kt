@@ -3,17 +3,12 @@ package com.example.data
 import androidx.room.*
 import java.util.Date
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.map
 import org.json.JSONArray
-import org.json.JSONException
 
 @Dao
 interface TaskDao {
     @Query("SELECT * FROM tasks ORDER BY dateCreated DESC")
     fun getAllTasks(): Flow<List<Task>>
-
-    fun getFocusTasksByDate(date: String): Flow<List<Task>> =
-        getFocusTasks().map { tasks -> tasks.filter { it.isPlannedFor(date) } }
 
     // Include legacy localized digits in slot checks without rewriting those rows.
     @Query("SELECT * FROM tasks WHERE isFocus = 1 AND (targetDate = :date OR targetDate GLOB '*[^0-9-]*')")
@@ -44,12 +39,7 @@ interface TaskDao {
     @Transaction
     suspend fun saveSteps(snapshot: Task, steps: String): Boolean {
         val current = findTask(snapshot.id) ?: return false
-        // Inbox drafts must still point to the same unplanned task, and a priority
-        // must still occupy the slot that the person opened for review.
-        if (current.isFocus != snapshot.isFocus || current.targetDate != snapshot.targetDate ||
-            current.focusSlot != snapshot.focusSlot || current.deadline != snapshot.deadline) return false
-        if (current.isCompleted || current.dateCreated != snapshot.dateCreated ||
-            current.subtasks != snapshot.subtasks || current.title != snapshot.title) return false
+        if (!current.matchesStepSnapshot(snapshot)) return false
         updateSubtasks(snapshot.id, steps)
         return true
     }
@@ -60,24 +50,16 @@ interface TaskDao {
         if (snapshot.isCompleted || current.isCompleted || current.title != snapshot.title) return false
         // Rapid taps can share a snapshot. Allow intervening ticks, but reject edits
         // or reordered steps. Duplicate labels still refer to distinct positions.
-        val before: JSONArray
-        val latest: JSONArray
-        try {
-            before = JSONArray(snapshot.subtasks)
-            latest = JSONArray(current.subtasks)
-        } catch (_: JSONException) {
-            return false
+        val before = snapshot.readSteps() ?: return false
+        val latest = current.readSteps()?.toMutableList() ?: return false
+        if (before.size != latest.size || index !in latest.indices) return false
+        for (i in latest.indices) {
+            val label = latest[i].removePrefix(CHECKED_STEP)
+            if (label.isBlank() || before[i].removePrefix(CHECKED_STEP) != label) return false
         }
-        if (before.length() != latest.length() || index !in 0 until latest.length()) return false
-        val checked = "✓ "
-        for (i in 0 until latest.length()) {
-            val original = before.opt(i) as? String ?: return false
-            val label = (latest.opt(i) as? String)?.removePrefix(checked) ?: return false
-            if (label.isBlank() || original.removePrefix(checked) != label) return false
-        }
-        val step = latest.getString(index)
-        latest.put(index, if (step.startsWith(checked)) step.removePrefix(checked) else checked + step)
-        updateSubtasks(snapshot.id, latest.toString())
+        val step = latest[index]
+        latest[index] = if (step.startsWith(CHECKED_STEP)) step.removePrefix(CHECKED_STEP) else CHECKED_STEP + step
+        updateSubtasks(snapshot.id, JSONArray(latest).toString())
         return true
     }
 
@@ -95,9 +77,8 @@ interface TaskDao {
 
     @Transaction
     suspend fun promoteFromInbox(id: Int, date: String, requestedSlot: Int?): Boolean {
-        val occupied = getFocusTasksByDateNow(date).mapNotNull { it.focusSlot }
-        val slot = requestedSlot ?: (1..3).firstOrNull { it !in occupied } ?: return false
-        if (slot !in 1..3 || slot in occupied) return false
+        val slot = freePrioritySlots(getFocusTasksByDateNow(date))
+            .firstOrNull { requestedSlot == null || it == requestedSlot } ?: return false
         return assignInboxTask(id, date, slot) == 1
     }
 
@@ -160,8 +141,7 @@ interface TaskDao {
     @Transaction
     suspend fun movePriorityToDay(snapshot: Task, day: String) {
         val task = currentPriority(snapshot) ?: return
-        val occupied = getFocusTasksByDateNow(day).mapNotNull { it.focusSlot }
-        val slot = (1..3).firstOrNull { it !in occupied }
+        val slot = freePrioritySlots(getFocusTasksByDateNow(day)).firstOrNull()
         updateTask(task.copy(
             isFocus = slot != null,
             focusSlot = slot,
@@ -229,7 +209,4 @@ interface TaskDao {
 
     @Delete
     suspend fun deleteTask(task: Task)
-
-    @Query("DELETE FROM tasks WHERE id = :id")
-    suspend fun deleteTaskById(id: Int)
 }
