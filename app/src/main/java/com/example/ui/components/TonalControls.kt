@@ -58,6 +58,7 @@ internal enum class Mark(path: String) {
     Add("M12 5V19 M5 12H19"),
     Check("M4 12L9 17L20 6"),
     Inbox("M3 14L6 5H18L21 14V19H3Z M3 14H8L10 16H14L16 14H21"),
+    Calendar("M3 5H21V21H3Z M3 10H21 M8 3V7 M16 3V7"),
     ArrowUp("M12 20V4 M5 11L12 4L19 11"),
     Close("M6 6L18 18 M18 6L6 18"),
     Moon("M19.8 15.6A8.6 8.6 0 0 1 8.4 4.2A8.6 8.6 0 1 0 19.8 15.6Z"),

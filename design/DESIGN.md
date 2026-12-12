@@ -173,3 +173,42 @@ The date and capture controls stay in fixed rails so the three priorities have a
 **Today’s date.** A 1 dp muted-ink outline sits 2 dp inside the current local day’s tile. The outline stays on today when another date is selected. The solid fill follows the selection. TalkBack identifies today separately from the selected tab.
 
 **Review.** Two reviewers inspected both themes at 320 dp and 393 dp. Frame checks caught a previous day’s task briefly appearing under a newly selected date. The date, rows and completion count now come from the same state update. To see the calendar with today and a neighboring day selected, run `./gradlew :app:testDebugUnitTest --tests com.example.TodayRenderTest --rerun-tasks` and open the PNGs in `app/build/outputs/previews/`.
+
+### 2026-12-12 · Count chosen priorities
+
+An empty slot is an option. A person who chose one priority and finished it has finished their plan. The development build keeps the original three rows and changes the header.
+
+| Chosen | Completed | Label | Ticks |
+| --- | --- | --- | --- |
+| 0 | 0 | `0 PLANNED` | None |
+| 1 | 1 | `1 / 1 DONE` | One filled |
+| 2 | 1 | `1 / 2 DONE` | One filled, one empty |
+| 3 | 2 | `2 / 3 DONE` | Two filled, one empty |
+
+Use one square-ended 12 × 2 dp tick per chosen task with 4 dp gaps. Fill from the left regardless of slot order. Count only occupied rows for the selected date. Clearing or replacing a completed task keeps its record in History. The progress notification follows the same rule for today.
+
+The first development layout put History and the reminder bell in Inbox. Deadlines appear in task details and on the Inbox row. Use `DUE TODAY` for the local day so people can recognize it even when planning a different date. Show a replacement choice only after a person tries to promote an Inbox task to a full day. Today keeps the same three zones, date outline, colors and motion.
+
+### 2026-12-12 · Offer help at the point of choice
+
+Keep Today’s three zones unchanged. Put **Help me choose** inside Inbox. Show the selected date, available places and the deadline ordering before approval. Label today’s deadlines consistently while browsing another day.
+
+The first development layout offered **Help me start** for one action and **Break it down** for three. Use one editor for suggestions and manual steps. Keep completed steps checked and let the person edit or cancel before saving. Keep the save controls reachable above the keyboard. Use 16 dp side insets, primary ink for enabled actions and secondary ink for explanations in both themes.
+
+Keep downloads separate from the task. **On-device models** shows the active choice, size and licenses. Downloading and activating are separate actions. Run `./gradlew :app:testDebugUnitTest --tests com.example.CoachRenderTest --rerun-tasks` to inspect the 320 dp previews in `app/build/outputs/previews/`.
+
+### 2026-12-12 · Simplify priority details and Inbox
+
+The development build and pilot leave Today’s three zones unchanged. Keep the theme switch on Today only. The same choice applies throughout the app.
+
+**Priority details.** Show the saved title, notes, deadline and steps. Keep **Help me start** available on every unfinished priority so someone can resume work after a pause. Show one new idea first. **Show more steps** reveals the remaining suggestions for that priority in the same editor, preserving the person’s edits and checked steps. **Cancel** leaves saved work untouched. Seeing one action first lets a person judge whether more ideas would help.
+
+**More options** groups **Add steps** or **Edit steps**, deadline controls, moving and reordering. Give each move action at least 48 dp of height to reduce accidental taps. Use **Close** to dismiss details so people can distinguish it from completing the task. A completed priority shows **Clear completed** directly so the person can free the slot.
+
+**Inbox.** Keep one list with **+** and **Help me choose** available directly. **Menu** opens one dialog containing **History**, **Reminders** and **On-device models**. Grouping these destinations frees space on narrow phones. Use **Plan** for the one action on each row. An up arrow could suggest reordering the list. Move the row’s **×** into task details as **Delete task** to separate deletion from promotion. Keep swipe left for quick deletion. Both routes offer **Undo**.
+
+In the [owner trial](../docs/project/private-pilot.md), check whether people can still find manual editing, deletion and settings. Watch for accidental deletes or a lost draft when revealing more steps.
+
+### 2026-12-12 · Review assistant drafts in place
+
+Keep Today unchanged. Open the optional connection from **Inbox → Menu → ChatGPT**. Show the host and sharing scope before connection. Saved steps and notes have separate permissions. When sharing notes, state that they include links and text from other apps. On a task with a pending proposal, use **Review steps** in its details. Show all proposed actions together so the person sees what they are saving. Label the rejection action **Discard draft**. Saving appends reviewed steps and preserves checkmarks. The [phone pilot guide](../docs/project/phone-assistant.md) records the local checks.

@@ -10,9 +10,11 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import com.example.data.AppDatabase
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -23,6 +25,16 @@ import org.robolectric.annotation.Config
 @Config(sdk = [36], qualifiers = "w393dp-h851dp-mdpi")
 class ArchivePriorityTest {
     @get:Rule val compose = createAndroidComposeRule<MainActivity>()
+
+    @Before
+    fun startWithEmptyBoardAndInbox() {
+        val db = AppDatabase.getDatabase(compose.activity)
+        runBlocking(Dispatchers.IO) { db.clearAllTables() }
+        compose.waitUntil(5000) {
+            compose.onAllNodesWithText("Choose from inbox").fetchSemanticsNodes().size == 3 &&
+                compose.onAllNodesWithText("INBOX · 0").fetchSemanticsNodes().isNotEmpty()
+        }
+    }
 
     @Test
     fun capturedTaskCanBePickedForASpecificSlot() {
@@ -56,13 +68,16 @@ class ArchivePriorityTest {
         priority.assertIsDisplayed()
         compose.onNodeWithTag("complete_checkbox_1").performClick()
         compose.waitUntil(15_000) {
-            compose.onAllNodesWithText("1 / 3 DONE").fetchSemanticsNodes().isNotEmpty()
+            compose.onAllNodesWithText("1 / 1 DONE").fetchSemanticsNodes().isNotEmpty()
         }
         compose.onNodeWithTag("focus_slot_1").performClick()
         val clearCompleted = compose.onNodeWithTag("archive_button")
         compose.waitUntil(15_000) {
             runCatching { clearCompleted.performScrollTo().assertIsDisplayed() }.isSuccess
         }
+        compose.onNodeWithText("Help me start").assertDoesNotExist()
+        compose.onNodeWithTag("demote_task_1").assertDoesNotExist()
+        compose.onNodeWithTag("task_more").assertIsDisplayed()
         clearCompleted.performClick()
         val emptySlot = compose.onNodeWithTag("empty_slot_1")
         compose.waitUntil(15_000) {

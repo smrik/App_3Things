@@ -25,6 +25,7 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.data.PriorityProgress
 import com.example.data.Task
 import com.example.ui.components.*
 
@@ -33,25 +34,25 @@ internal fun Priorities(
     tasks: List<Task>, onChoose: (Int) -> Unit, onOpen: (Task) -> Unit,
     onComplete: (Task) -> Unit, onDemote: (Task) -> Unit,
 ) {
-    val slots = tasks.associateBy { it.focusSlot }
-    val done = (1..3).count { slots[it]?.isCompleted == true }
+    val progress = PriorityProgress(tasks)
     val colors = MaterialTheme.colorScheme
 
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         MicroLabel("PRIORITIES", Modifier.weight(1f))
         Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            repeat(3) { index ->
-                val progress by animateFloatAsState(if (index < done) 1f else 0f, tonalTween(), label = "Done tick")
-                Spacer(Modifier.size(12.dp, 2.dp).background(lerp(colors.outlineVariant, colors.primary, progress)))
+            repeat(progress.total) { index ->
+                val fill by animateFloatAsState(if (index < progress.done) 1f else 0f, tonalTween(), label = "Done tick")
+                Spacer(Modifier.size(12.dp, 2.dp).testTag("progress_tick")
+                    .background(lerp(colors.outlineVariant, colors.primary, fill)))
             }
         }
         Spacer(Modifier.width(8.dp))
-        MicroLabel("$done / 3 DONE")
+        MicroLabel(progress.label)
     }
     Spacer(Modifier.height(8.dp))
     Column(Modifier.fillMaxWidth().clip(TileShape).background(colors.surface).testTag("priority_card")) {
         for (slot in 1..3) {
-            val task = slots[slot]
+            val task = progress.slots[slot]
             Box(Modifier.fillMaxWidth().height(56.dp).clipToBounds()) {
                 if (task == null) {
                     PriorityRow(slot, null, onOpen = { onChoose(slot) })

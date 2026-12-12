@@ -7,13 +7,13 @@ import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.content.Context
-import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.widget.RemoteViews
 import androidx.core.content.ContextCompat
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
+import com.example.data.PriorityProgress
 import com.example.data.Task
 
 object AppNotifier {
@@ -24,7 +24,7 @@ object AppNotifier {
         try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 val name = "Task Progress"
-                val descriptionText = "Displays progress of your core 3 daily tasks"
+                val descriptionText = "Shows progress on today’s chosen priorities"
                 val importance = NotificationManager.IMPORTANCE_LOW
                 val channel = NotificationChannel(CHANNEL_ID, name, importance).apply {
                     description = descriptionText
@@ -46,7 +46,9 @@ object AppNotifier {
             e.printStackTrace()
         }
         try {
-            updateWidget(context, focusTasks)
+            val manager = AppWidgetManager.getInstance(context)
+            val ids = manager.getAppWidgetIds(ComponentName(context, TaskWidgetProvider::class.java))
+            updateWidget(context, focusTasks, manager, ids)
         } catch (e: Exception) {
             e.printStackTrace()
         }
@@ -60,11 +62,9 @@ object AppNotifier {
                 }
             }
             
-            val completedCount = focusTasks.count { it.isCompleted }
+            val progress = PriorityProgress(focusTasks)
             
-            val intent = Intent(context, MainActivity::class.java).apply {
-                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
-            }
+            val intent = openToday(context)
             val pendingIntent: PendingIntent = PendingIntent.getActivity(
                 context,
                 0,
@@ -72,24 +72,14 @@ object AppNotifier {
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
             )
 
-            var contentText = if (focusTasks.isEmpty()) {
-                "No core tasks set for today"
-            } else {
-                "$completedCount of 3 completed"
-            }
-            
-            if (focusTasks.size == 3 && completedCount == 3) {
-                contentText = "All core tasks completed! 🎉"
-            }
-
             val builder = NotificationCompat.Builder(context, CHANNEL_ID)
                 .setSmallIcon(android.R.drawable.ic_menu_today)
                 .setContentTitle("Today's Focus")
-                .setContentText(contentText)
+                .setContentText(progress.notification)
                 .setPriority(NotificationCompat.PRIORITY_LOW)
                 .setContentIntent(pendingIntent)
                 .setSilent(true)
-                .setOngoing(completedCount < 3 && focusTasks.isNotEmpty())
+                .setOngoing(progress.ongoing)
 
             with(NotificationManagerCompat.from(context)) {
                 if (areNotificationsEnabled()) {
@@ -103,19 +93,14 @@ object AppNotifier {
         }
     }
 
-    private fun updateWidget(context: Context, focusTasks: List<Task>) {
+    internal fun updateWidget(
+        context: Context, focusTasks: List<Task>, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray,
+    ) {
         try {
-            val appWidgetManager = AppWidgetManager.getInstance(context) ?: return
-            val componentName = ComponentName(context, TaskWidgetProvider::class.java)
-            val appWidgetIds = appWidgetManager.getAppWidgetIds(componentName) ?: return
-            if (appWidgetIds.isEmpty()) return
-
             for (appWidgetId in appWidgetIds) {
                 val views = RemoteViews(context.packageName, R.layout.widget_layout)
 
-                val intent = Intent(context, MainActivity::class.java).apply {
-                    flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
-                }
+                val intent = openToday(context)
                 val pendingIntent: PendingIntent = PendingIntent.getActivity(
                     context,
                     0,

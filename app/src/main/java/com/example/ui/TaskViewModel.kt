@@ -1,318 +1,205 @@
 package com.example.ui
 
 import android.app.Application
+import android.widget.Toast
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.ai.LocalCoach
+import com.example.assistant.HttpPhoneApi
+import com.example.assistant.PhoneAssistant
 import com.example.data.AppDatabase
+import com.example.data.CHECKED_STEP
 import com.example.data.Task
-import com.example.data.TaskRepository
+import com.example.data.asciiDigits
+import com.example.data.isPlannedFor
+import com.example.data.localDay
+import com.example.data.plannerDateFormat
 import java.text.SimpleDateFormat
 import java.util.*
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 
 class TaskViewModel(application: Application) : AndroidViewModel(application) {
-    private val repository: TaskRepository
-    
+    private val database = AppDatabase.getDatabase(application)
+    private val dao = database.taskDao()
+
     val dailyPriorities: StateFlow<DailyPriorities>
     val backlogTasks: StateFlow<List<Task>>
     val completedTasks: StateFlow<List<Task>>
 
-    private val _generatingTasks = MutableStateFlow<Set<Int>>(emptySet())
-    val generatingTasks: StateFlow<Set<Int>> = _generatingTasks.asStateFlow()
+    internal val coach by lazy { LocalCoach(application) }
+    internal val assistant = PhoneAssistant(application.noBackupFilesDir, HttpPhoneApi()) { dao.getAllTasks().first() }
 
-    private val selectedDate = MutableStateFlow(getCurrentDateString())
+    private val today = MutableStateFlow(localDay())
+    private val selectedDate = MutableStateFlow(today.value)
+    val todayTasks: StateFlow<List<Task>>
 
-    // Last deleted/completed task for Undo snackbars
-    private var lastActionTask: Task? = null
-    private var lastActionType: String? = null // "delete", "complete", "demote"
-    private val _undoMessageEvent = MutableSharedFlow<String>()
-    val undoMessageEvent: SharedFlow<String> = _undoMessageEvent.asSharedFlow()
-
-    // Yesterday's incomplete tasks count for morning kickoff
-    private val _yesterdayIncompleteTasks = MutableStateFlow<List<Task>>(emptyList())
-    val yesterdayIncompleteTasks: StateFlow<List<Task>> = _yesterdayIncompleteTasks.asStateFlow()
+    private val _capture = MutableStateFlow(CaptureState.Ready)
+    internal val capture = _capture.asStateFlow()
+    private val _undoMessageEvent = MutableSharedFlow<UndoAction>()
+    internal val undoMessageEvent = _undoMessageEvent.asSharedFlow()
 
     init {
-        val database = AppDatabase.getDatabase(application)
-        val taskDao = database.taskDao()
-        repository = TaskRepository(taskDao)
-
-        dailyPriorities = combine(selectedDate, repository.focusTasks) { date, scheduled ->
-            DailyPriorities(date, scheduled.filter { it.targetDate == date })
+        val scheduledTasks = dao.getFocusTasks().stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+        dailyPriorities = combine(selectedDate, scheduledTasks) { date, scheduled ->
+            DailyPriorities(date, scheduled.filter { it.isPlannedFor(date) })
         }.stateIn(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(5000),
             initialValue = DailyPriorities(selectedDate.value, emptyList())
         )
 
-        backlogTasks = repository.backlogTasks.stateIn(
+        backlogTasks = dao.getBacklogTasks().stateIn(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(5000),
             initialValue = emptyList()
         )
 
-        completedTasks = repository.completedTasks.stateIn(
+        completedTasks = dao.getCompletedTasks().stateIn(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(5000),
             initialValue = emptyList()
         )
+
+        todayTasks = combine(today, scheduledTasks) { day, tasks ->
+            tasks.filter { it.isPlannedFor(day) }
+        }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
         viewModelScope.launch {
-            dailyPriorities.collect { day ->
-                com.example.AppNotifier.updateNotificationAndWidget(application, day.tasks)
+            scheduledTasks.collect { com.example.Reminders.refresh(application) }
+        }
+        viewModelScope.launch {
+            todayTasks.collect { tasks ->
+                com.example.AppNotifier.updateNotificationAndWidget(application, tasks)
             }
         }
-
-        checkYesterdayIncompleteTasks()
     }
 
-    private fun checkYesterdayIncompleteTasks() {
+    // Observe invalidations only. An unpaired phone never loads its task list for the connector.
+    internal fun watchPhone(link: PhoneAssistant) = viewModelScope.launch {
+        val changes = database.invalidationTracker.createFlow("tasks")
+        combine(today, changes) { _, _ -> Unit }.conflate().collect { link.refresh() }
+    }
+
+    internal fun phoneAction(action: suspend () -> Unit) {
+        viewModelScope.launch { action() }
+    }
+
+    // Called on first resume, later resumes and system date/time changes, never on tab selection.
+    fun refreshLocalDate(): String {
+        val day = localDay()
+        today.value = day
         viewModelScope.launch {
-            val sdf = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault())
-            val cal = Calendar.getInstance()
-            cal.add(Calendar.DAY_OF_YEAR, -1)
-            val yesterdayStr = sdf.format(cal.time)
-            val tasks = repository.getFocusTasksByDateNow(yesterdayStr)
-            _yesterdayIncompleteTasks.value = tasks.filter { !it.isCompleted }
+            dao.recoverMissedPriorities(day)
+            com.example.Reminders.refresh(getApplication())
         }
+        return day
     }
 
-    fun rolloverYesterdayTasks() {
-        val incomplete = _yesterdayIncompleteTasks.value
-        if (incomplete.isEmpty()) return
+    // Hold the save across activity recreation. Consume the draft only after Room commits.
+    internal fun saveCapture(tasks: List<Task>, slot: Int?) {
+        if (_capture.value !in setOf(CaptureState.Ready, CaptureState.Failed)) return
+        val day = dailyPriorities.value.date
+        val created = System.currentTimeMillis()
+        val batch = tasks.filter { it.title.isNotBlank() }.map {
+            Task(title = it.title.trim(), notes = it.notes, deadline = it.deadline, dateCreated = created)
+        }
+        if (batch.isEmpty()) return
+        _capture.value = CaptureState.Saving
         viewModelScope.launch {
-            val todayStr = getCurrentDateString()
-            val currentTodayFocus = repository.getFocusTasksByDateNow(todayStr)
-            var activeSlots = currentTodayFocus.mapNotNull { it.focusSlot }.toMutableSet()
-            
-            for (task in incomplete) {
-                val nextSlot = listOf(1, 2, 3).firstOrNull { it !in activeSlots }
-                if (nextSlot != null) {
-                    activeSlots.add(nextSlot)
-                    repository.update(task.copy(targetDate = todayStr, focusSlot = nextSlot, isFocus = true))
+            _capture.value = try {
+                if (slot == null) {
+                    dao.insertInboxTasks(batch)
+                    CaptureState.Saved
                 } else {
-                    // Send remainder to backlog
-                    repository.update(task.copy(isFocus = false, focusSlot = null, targetDate = null))
+                    val priority = batch.single().copy(isFocus = true, focusSlot = slot, targetDate = day)
+                    if (dao.insertPriorityOrQueue(priority)) CaptureState.Saved else CaptureState.Queued
                 }
+            } catch (_: android.database.sqlite.SQLiteException) {
+                CaptureState.Failed
             }
-            _yesterdayIncompleteTasks.value = emptyList()
-            _undoMessageEvent.emit("Yesterday's tasks rolled over")
         }
     }
 
-    fun dismissRollover() {
-        _yesterdayIncompleteTasks.value = emptyList()
+    internal fun resetCapture() {
+        if (_capture.value != CaptureState.Saving) _capture.value = CaptureState.Ready
     }
 
-    // Helper: Find open slot (1, 2, or 3)
-    private fun getNextAvailableFocusSlot(currentFocus: List<Task>): Int? {
-        val activeSlots = currentFocus.mapNotNull { it.focusSlot }
-        val allSlots = listOf(1, 2, 3)
-        return allSlots.firstOrNull { it !in activeSlots }
-    }
-
-    // Add a task to the Everything Else Backlog
-    fun addTaskToBacklog(title: String, notes: String? = null) {
-        if (title.isBlank()) return
-        viewModelScope.launch {
-            val task = Task(
-                title = title,
-                isFocus = false,
-                focusSlot = null,
-                notes = notes,
-                targetDate = null
-            )
-            repository.insert(task)
-        }
-    }
-
-    suspend fun addPriorityAtSlot(slot: Int, title: String, notes: String?): Boolean {
-        require(slot in 1..3 && title.isNotBlank())
-        val task = Task(title = title, notes = notes, isFocus = true, focusSlot = slot, targetDate = dailyPriorities.value.date)
-        return repository.insertPriorityOrQueue(task)
-    }
-
-    // Add a task directly to focus slots if space is available
-    fun addTaskToFocus(title: String): Boolean {
-        if (title.isBlank()) return false
-        val currentFocus = dailyPriorities.value.tasks
-        val nextSlot = getNextAvailableFocusSlot(currentFocus) ?: return false // No space
-        
-        viewModelScope.launch {
-            val task = Task(
-                title = title,
-                isFocus = true,
-                focusSlot = nextSlot,
-                targetDate = dailyPriorities.value.date
-            )
-            repository.insert(task)
-        }
-        return true
+    fun setDeadline(task: Task, deadline: String?) {
+        viewModelScope.launch { dao.setDeadline(task.id, deadline) }
     }
 
     suspend fun promoteTask(task: Task, slot: Int? = null): Boolean =
-        repository.promoteFromInbox(task.id, dailyPriorities.value.date, slot)
+        dao.promoteFromInbox(task.id, dailyPriorities.value.date, slot)
 
-    // Change slot of focus task (for reordering / drag and drop UI simulation)
-    fun moveFocusSlot(task: Task, targetSlot: Int) {
-        if (targetSlot !in listOf(1, 2, 3)) return
-        viewModelScope.launch {
-            // If another task currently holds targetSlot, swap them or displace it
-            val displacement = dailyPriorities.value.tasks.find { it.focusSlot == targetSlot }
-            if (displacement != null) {
-                repository.update(displacement.copy(focusSlot = task.focusSlot))
-            }
-            repository.update(task.copy(focusSlot = targetSlot))
-        }
-    }
+    suspend fun replacePriority(task: Task, occupant: Task): Boolean =
+        occupant.isPlannedFor(dailyPriorities.value.date) && dao.replaceFromInbox(task.id, occupant)
 
-    // Demote a focus task back to backlog
     fun demoteTask(task: Task) {
-        lastActionTask = task
-        lastActionType = "demote"
         viewModelScope.launch {
-            repository.update(
-                task.copy(
-                    isFocus = false,
-                    isCompleted = false,
-                    dateCompleted = null,
-                    focusSlot = null
-                )
-            )
-            _undoMessageEvent.emit("Moved \"${task.title}\" to backlog")
+            if (dao.moveToInbox(task)) {
+                _undoMessageEvent.emit(UndoAction("Moved \"${task.title}\" to Inbox") {
+                    dao.restorePriority(task)
+                })
+            }
         }
     }
 
-    // Toggle task completion
     fun toggleCompletion(task: Task) {
         viewModelScope.launch {
-            val newState = !task.isCompleted
-            val updatedTask = task.copy(
-                isCompleted = newState,
-                dateCompleted = if (newState) System.currentTimeMillis() else null
-            )
-            repository.update(updatedTask)
-
-            if (newState) {
-                lastActionTask = task
-                lastActionType = "complete"
-                _undoMessageEvent.emit("Completed \"${task.title}\"")
+            if (dao.setCompleted(task, !task.isCompleted) && !task.isCompleted) {
+                _undoMessageEvent.emit(UndoAction("Completed \"${task.title}\"") {
+                    dao.setCompleted(task, false)
+                })
             }
         }
     }
 
-    // Delete a task entirely
     fun deleteTask(task: Task) {
-        lastActionTask = task
-        lastActionType = "delete"
         viewModelScope.launch {
-            repository.delete(task)
-            _undoMessageEvent.emit("Deleted \"${task.title}\"")
+            val deleted = dao.deleteFromInbox(task.id) ?: return@launch
+            _undoMessageEvent.emit(UndoAction("Deleted \"${deleted.title}\"") {
+                dao.insertTask(deleted)
+            })
         }
     }
 
-    // Undo last action (delete, complete, or demote)
-    fun undoLastAction() {
-        val task = lastActionTask ?: return
-        val type = lastActionType ?: return
-        viewModelScope.launch {
-            when (type) {
-                "delete" -> repository.insert(task)
-                "complete" -> {
-                    repository.update(task.copy(isCompleted = false, dateCompleted = null))
-                }
-                "demote" -> {
-                    repository.update(task)
-                }
-            }
-            lastActionTask = null
-            lastActionType = null
-        }
+    internal fun undo(action: UndoAction) {
+        viewModelScope.launch { action.restore() }
     }
 
-    // Archive completed focus tasks to historical memory to clear the board
     fun archiveCompletedFocusTasks() {
-        viewModelScope.launch {
-            dailyPriorities.value.tasks.filter { it.isCompleted }.forEach { task ->
-                // Complete archive means we update its isFocus = false, keep isCompleted=true so it displays in our historical calendar completed counts!
-                repository.update(
-                    task.copy(
-                        isFocus = false,
-                        focusSlot = null
-                    )
-                )
-            }
-        }
+        val day = dailyPriorities.value.date
+        viewModelScope.launch { dao.archiveCompleted(day) }
     }
 
-    // Utility: Date formats
-    fun getCurrentDateString(): String {
-        val sdf = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault())
-        return sdf.format(Date())
-    }
-    
     fun selectDate(date: String) {
         selectedDate.value = date
     }
 
-    // Move task to previous slot
-    fun moveUp(task: Task) {
-        val currentSlot = task.focusSlot ?: return
-        if (currentSlot <= 1) return
-        val currentFocus = dailyPriorities.value.tasks
-        val aboveTask = currentFocus.find { it.focusSlot == currentSlot - 1 }
-        
-        viewModelScope.launch {
-            aboveTask?.let {
-                repository.update(it.copy(focusSlot = currentSlot))
-            }
-            repository.update(task.copy(focusSlot = currentSlot - 1))
-        }
+    fun moveUp(task: Task) = moveFocusSlot(task, -1)
+
+    fun moveDown(task: Task) = moveFocusSlot(task, 1)
+
+    private fun moveFocusSlot(task: Task, offset: Int) {
+        val slot = task.focusSlot ?: return
+        viewModelScope.launch { dao.reorderPriority(task, slot + offset) }
     }
 
-    // Move task to next slot
-    fun moveDown(task: Task) {
-        val currentSlot = task.focusSlot ?: return
-        if (currentSlot >= 3) return
-        val currentFocus = dailyPriorities.value.tasks
-        val belowTask = currentFocus.find { it.focusSlot == currentSlot + 1 }
-        
-        viewModelScope.launch {
-            belowTask?.let {
-                repository.update(it.copy(focusSlot = currentSlot))
-            }
-            repository.update(task.copy(focusSlot = currentSlot + 1))
-        }
-    }
-    
     fun moveToNextDay(task: Task) {
-        viewModelScope.launch {
-            val sdf = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault())
-            val dateStr = task.targetDate ?: getCurrentDateString()
-            val date = sdf.parse(dateStr)
-            if (date != null) {
-                val cal = Calendar.getInstance()
-                cal.time = date
-                cal.add(Calendar.DAY_OF_YEAR, 1)
-                val nextDayStr = sdf.format(cal.time)
-                
-                val nextDayTasks = repository.getFocusTasksByDateNow(nextDayStr)
-                val usedSlots = nextDayTasks.mapNotNull { it.focusSlot }
-                val nextSlot = listOf(1, 2, 3).firstOrNull { it !in usedSlots }
-                
-                if (nextSlot != null) {
-                    repository.update(task.copy(targetDate = nextDayStr, focusSlot = nextSlot))
-                } else {
-                    repository.update(task.copy(isFocus = false, focusSlot = null, targetDate = nextDayStr))
-                }
-            }
+        val day = task.targetDate?.asciiDigits() ?: return
+        val format = plannerDateFormat().apply { timeZone = TimeZone.getTimeZone("UTC") }
+        val date = format.parse(day, java.text.ParsePosition(0)) ?: return
+        val calendar = Calendar.getInstance(format.timeZone, Locale.US).apply {
+            time = date
+            add(Calendar.DATE, 1)
         }
+        viewModelScope.launch { dao.movePriorityToDay(task, format.format(calendar.time)) }
     }
 
     fun getCalendarDays(): List<DayState> {
         val locale = Locale.getDefault()
-        val key = SimpleDateFormat("yyyy-MM-dd", locale)
+        val key = plannerDateFormat()
         val weekday = SimpleDateFormat("EEE", locale)
         val number = SimpleDateFormat("d", locale)
         val caption = SimpleDateFormat("EEE · d MMM", locale)
@@ -328,39 +215,23 @@ class TaskViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun breakDownTask(task: Task) {
-        viewModelScope.launch {
-            _generatingTasks.value += task.id
-            val subtasksJson = com.example.data.GeminiApi.breakDownTask(task.title, task.notes)
-            val updatedTask = task.copy(subtasks = subtasksJson)
-            repository.update(updatedTask)
-            _generatingTasks.value -= task.id
-        }
+    internal suspend fun applyPlan(day: String, tasks: List<Task>): Boolean =
+        day == dailyPriorities.value.date && dao.applyPlan(day, tasks)
+
+    internal suspend fun saveSteps(task: Task, steps: List<String>): Boolean {
+        if (steps.any { it.removePrefix(CHECKED_STEP).isBlank() }) return false
+        return dao.saveSteps(task, org.json.JSONArray(steps).toString())
     }
 
-    fun toggleSubtask(task: Task, subtaskText: String) {
+    fun toggleSubtask(task: Task, index: Int) {
         viewModelScope.launch {
-            try {
-                // Subtasks stored as JSON string with completed state prefix or array
-                // If it starts with [DONE], toggle it
-                val array = org.json.JSONArray(task.subtasks)
-                val newArray = org.json.JSONArray()
-                for (i in 0 until array.length()) {
-                    val item = array.getString(i)
-                    if (item == subtaskText) {
-                        if (item.startsWith("✓ ")) {
-                            newArray.put(item.removePrefix("✓ "))
-                        } else {
-                            newArray.put("✓ $item")
-                        }
-                    } else {
-                        newArray.put(item)
-                    }
-                }
-                repository.update(task.copy(subtasks = newArray.toString()))
-            } catch (e: Exception) {
-                e.printStackTrace()
+            val message = try {
+                if (dao.toggleSubtask(task, index)) return@launch
+                "The task changed. Check the latest steps."
+            } catch (_: android.database.sqlite.SQLiteException) {
+                "Couldn’t save this step. Try again."
             }
+            Toast.makeText(getApplication<Application>(), message, Toast.LENGTH_SHORT).show()
         }
     }
 }
@@ -373,3 +244,7 @@ data class DayState(
     val number: String,
     val caption: String,
 )
+
+internal enum class CaptureState { Ready, Saving, Saved, Queued, Failed }
+
+internal class UndoAction(val message: String, val restore: suspend () -> Unit)

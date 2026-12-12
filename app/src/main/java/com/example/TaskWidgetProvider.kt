@@ -3,19 +3,23 @@ package com.example
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
 import android.content.Context
-import android.widget.RemoteViews
-import com.example.R
+import com.example.data.AppDatabase
+import com.example.data.localDay
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 
 class TaskWidgetProvider : AppWidgetProvider() {
     override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
-        // We will update the widgets proactively from the app side, but we should handle standard updates.
-        for (appWidgetId in appWidgetIds) {
-            updateAppWidget(context, appWidgetManager, appWidgetId)
+        val pending = goAsync()
+        val app = context.applicationContext
+        CoroutineScope(Dispatchers.IO).launch {
+            try {
+                val tasks = AppDatabase.getDatabase(app).taskDao().getFocusTasksByDateNow(localDay())
+                AppNotifier.updateWidget(app, tasks, appWidgetManager, appWidgetIds)
+            } finally {
+                pending?.finish()
+            }
         }
     }
-}
-
-fun updateAppWidget(context: Context, appWidgetManager: AppWidgetManager, appWidgetId: Int) {
-    val views = RemoteViews(context.packageName, R.layout.widget_layout)
-    appWidgetManager.updateAppWidget(appWidgetId, views)
 }

@@ -1,0 +1,3 @@
+# Preserve the release hashes of upstream model files on every checkout.
+app/src/main/assets/coach/*.safetensors binary
+app/src/main/assets/coach/vocab.txt -text

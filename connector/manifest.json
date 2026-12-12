@@ -1,0 +1,20 @@
+{
+  "manifest_version": "0.4",
+  "name": "three-things",
+  "display_name": "3 Things",
+  "version": "0.1.0",
+  "description": "Keep a private Inbox and choose up to three priorities per day. Tasks are stored on this computer.",
+  "author": { "name": "3 Things" },
+  "server": {
+    "type": "uv",
+    "entry_point": "desktop.py",
+    "mcp_config": {
+      "command": "uv",
+      "args": ["run", "--locked", "--directory", "${__dirname}", "desktop.py"]
+    }
+  },
+  "compatibility": {
+    "platforms": ["darwin", "linux", "win32"],
+    "runtimes": { "python": ">=3.11" }
+  }
+}
