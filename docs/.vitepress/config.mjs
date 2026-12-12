@@ -80,6 +80,7 @@ export default defineConfig({
           { text: 'Android releases', link: '/android' },
           { text: 'Project overview', link: '/overview' },
           { text: 'MCP connector', link: '/connector' },
+          { text: 'Phone suggestions', link: '/project/phone-assistant' },
         ],
       },
       {

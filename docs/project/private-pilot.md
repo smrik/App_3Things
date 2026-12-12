@@ -1,10 +1,10 @@
 # Private pilot
 
-**Status · Preparing the owner trial.** No testers have been invited. Start with one Android phone and sample tasks. The goal is to learn whether the app makes it easier to choose a task, get started and come back after a missed day.
+**Status · Owner trial.** The first email backlog example produced generic advice. Pilot 1.2 adds a more specific offline suggestion and a [private MCP test](phone-assistant.md). Start with one Android phone and sample tasks. The goal is to learn whether the app makes it easier to choose a task, get started and come back after a missed day.
 
 ## Install the trial
 
-Use the **3 Things Pilot 1.1** APK. A fresh install starts with its own empty database. If you have the earlier pilot, install the update over it to keep your sample tasks. You can keep the signed **3 Things** app installed. Check the name in Android’s install prompt and open **3 Things Pilot** from the launcher. If Android asks to replace the regular **3 Things** app, cancel.
+Use the **3 Things Pilot 1.2** APK. A fresh install starts with its own empty database. If you have the earlier pilot, install the update over it to keep your sample tasks. You can keep the signed **3 Things** app installed. Check the name in Android’s install prompt and open **3 Things Pilot** from the launcher. If Android asks to replace the regular **3 Things** app, cancel.
 
 Keep the trial to sample tasks. Its local test key differs from the release key. Pilot tasks stay separate from the regular app. When finished, uninstall **3 Things Pilot** to discard its local data. Test an in-place upgrade of the signed app separately on a spare device using the [release checks](workflow.md#ship).
 

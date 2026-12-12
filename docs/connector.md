@@ -1,6 +1,8 @@
 # MCP connector
 
-The Model Context Protocol (MCP) lets an assistant work with a task list. The current connector is a **separate prototype**. Its Inbox and priorities do not sync with the Android app.
+The Model Context Protocol (MCP) lets an assistant work with a task list. The [private phone pilot](project/phone-assistant.md) lets a connected assistant review the planner and propose steps for open tasks. The phone owner chooses what to save. This requires a dedicated host and has only been tested locally.
+
+The **standard connector** described below has its own tasks. Its Inbox and priorities stay separate from the phone.
 
 ## What you can try
 

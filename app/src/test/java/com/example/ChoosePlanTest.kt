@@ -13,7 +13,7 @@ import com.example.data.PlanSuggestions
 import com.example.data.Task
 import com.example.data.TaskRepository
 import com.example.ui.ChoosePlan
-import com.example.ui.readSteps
+import com.example.data.readSteps
 import com.example.ui.theme.MyApplicationTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async

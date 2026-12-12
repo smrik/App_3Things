@@ -43,8 +43,13 @@ interface TaskDao {
 
     @Transaction
     suspend fun saveSteps(snapshot: Task, steps: String): Boolean {
-        val current = currentPriority(snapshot) ?: return false
-        if (current.isCompleted || current.subtasks != snapshot.subtasks || current.title != snapshot.title) return false
+        val current = findTask(snapshot.id) ?: return false
+        // Inbox drafts must still point to the same unplanned task, and a priority
+        // must still occupy the slot that the person opened for review.
+        if (current.isFocus != snapshot.isFocus || current.targetDate != snapshot.targetDate ||
+            current.focusSlot != snapshot.focusSlot || current.deadline != snapshot.deadline) return false
+        if (current.isCompleted || current.dateCreated != snapshot.dateCreated ||
+            current.subtasks != snapshot.subtasks || current.title != snapshot.title) return false
         updateSubtasks(snapshot.id, steps)
         return true
     }

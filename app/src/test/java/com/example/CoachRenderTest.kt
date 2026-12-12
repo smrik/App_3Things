@@ -5,13 +5,18 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Rect
 import android.view.Gravity
+import android.view.ViewGroup
 import android.view.WindowManager
 import android.view.inspector.WindowInspector
+import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import com.example.data.AppDatabase
 import com.example.data.Task
 import com.example.data.localDay
+import com.example.ui.StepEditor
+import com.example.ui.StepMode
+import com.example.ui.theme.MyApplicationTheme
 import java.io.File
 import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
@@ -57,6 +62,14 @@ class CoachRenderTest {
             ui.onNodeWithText("Menu").performClick()
             ui.onNodeWithText("History").assertIsDisplayed()
             save("menu-$theme", dialog = true)
+            ui.onNodeWithText("ChatGPT").performClick()
+            ui.onNodeWithTag("assistant_invite").assertIsDisplayed()
+            ui.onNodeWithTag("assistant_origin").assertDoesNotExist()
+            ui.onNodeWithText("Connect").assertIsNotEnabled()
+            save("chatgpt-$theme", dialog = true)
+            ui.onNodeWithText("Close").performClick()
+
+            ui.onNodeWithText("Menu").performClick()
             ui.onNodeWithText("On-device models").performClick()
             ui.waitUntil(10_000) {
                 ui.onAllNodesWithText("IN USE · POTION 2M").fetchSemanticsNodes().isNotEmpty()
@@ -93,6 +106,50 @@ class CoachRenderTest {
             ui.onNodeWithText("Back").performClick()
             ui.onNodeWithText("Help me start").assertIsDisplayed()
             ui.onNodeWithText("Close").performClick()
+        }
+    }
+
+    @Test fun assistantDraftApprovalInBothThemes() {
+        val task = Task(title = "Finally deal with those emails", isFocus = true,
+            focusSlot = 1, targetDate = localDay())
+        val steps = listOf(
+            "Open the newest unread email.",
+            "Read just the first paragraph.",
+            "Draft a one-line reply if needed.",
+        )
+        val db = AppDatabase.getDatabase(ui.activity)
+        runBlocking(Dispatchers.IO) {
+            db.clearAllTables()
+            db.taskDao().insertTask(task)
+        }
+        ui.waitUntil(10_000) {
+            ui.onAllNodesWithText(task.title).fetchSemanticsNodes().isNotEmpty()
+        }
+        for (theme in listOf("light", "oled")) {
+            val dark = theme == "oled"
+            if (dark) ui.onNodeWithContentDescription("Switch to dark mode").performClick()
+            // Present the production editor over the real board with an entirely local sample.
+            val preview = ui.runOnIdle {
+                ComposeView(ui.activity).apply {
+                    setContent {
+                        MyApplicationTheme(darkTheme = dark) {
+                            StepEditor(task.title, steps, StepMode.Assistant, onDismiss = {},
+                                onReject = {}, onSave = { true })
+                        }
+                    }
+                    val wrap = ViewGroup.LayoutParams.WRAP_CONTENT
+                    ui.activity.addContentView(this, ViewGroup.LayoutParams(wrap, wrap))
+                }
+            }
+            try {
+                ui.onNodeWithText("Assistant draft").assertIsDisplayed()
+                ui.onNodeWithTag("step_input_3").assertIsDisplayed()
+                ui.onNodeWithText("Discard draft").assertIsDisplayed()
+                ui.onNodeWithText("Save steps").assertIsEnabled()
+                save("approval-$theme", dialog = true)
+            } finally {
+                ui.runOnIdle { (preview.parent as ViewGroup).removeView(preview) }
+            }
         }
     }
 

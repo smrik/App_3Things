@@ -16,16 +16,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
 import com.example.data.Task
+import com.example.data.readSteps
 import com.example.ui.components.*
-import org.json.JSONArray
-import org.json.JSONException
-
-internal fun Task.readSteps(): List<String>? = try {
-    val array = JSONArray(subtasks)
-    List(array.length()) { array.getString(it) }
-} catch (_: JSONException) {
-    null
-}
 
 @Composable
 internal fun plannerDialogWidth() =
@@ -36,6 +28,7 @@ internal fun TaskDetails(
     task: Task, onDismiss: () -> Unit, onEdit: (StepMode) -> Unit,
     onSubtask: (Int) -> Unit, onUp: () -> Unit, onDown: () -> Unit, onTomorrow: () -> Unit, onInbox: () -> Unit,
     onClearCompleted: () -> Unit, onDeadline: (String?) -> Unit,
+    hasDraft: Boolean = false,
 ) {
     val subtasks = remember(task.subtasks) { task.readSteps() }
     val slot = requireNotNull(task.focusSlot)
@@ -95,7 +88,9 @@ internal fun TaskDetails(
                     if (task.isCompleted) {
                         ActionLabel("Clear completed", onClearCompleted, Modifier.fillMaxWidth().testTag("archive_button"))
                     } else if (subtasks != null) {
-                        ActionLabel("Help me start", { onEdit(StepMode.Start) }, Modifier.fillMaxWidth(), filled = true)
+                        ActionLabel(if (hasDraft) "Review steps" else "Help me start",
+                            { onEdit(if (hasDraft) StepMode.Assistant else StepMode.Start) },
+                            Modifier.fillMaxWidth(), filled = true)
                     }
                 }
             }
@@ -120,7 +115,8 @@ private fun DetailAction(text: String, onClick: () -> Unit, modifier: Modifier =
 
 @Composable
 internal fun InboxDetails(
-    task: Task, onDismiss: () -> Unit, onDelete: () -> Unit, onDeadline: (String?) -> Unit,
+    task: Task, onDismiss: () -> Unit, onDelete: () -> Unit, onReview: (() -> Unit)? = null,
+    onDeadline: (String?) -> Unit,
 ) {
     AlertDialog(
         modifier = Modifier.width(plannerDialogWidth()),
@@ -138,6 +134,11 @@ internal fun InboxDetails(
                     androidx.compose.foundation.text.selection.SelectionContainer {
                         Text(task.notes, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.secondary)
                     }
+                }
+                val steps = remember(task.subtasks) { task.readSteps() }
+                steps.orEmpty().forEach { step -> Text(step, style = MaterialTheme.typography.bodyMedium) }
+                if (onReview != null && steps != null) {
+                    ActionLabel("Review steps", onReview, Modifier.fillMaxWidth(), filled = true)
                 }
                 DeadlineControl(task.deadline, onDeadline)
             }

@@ -21,6 +21,8 @@ People should be able to plan in private and connect a service only when it help
 
 Revisit client support when a client changes its consent flow or cannot enforce the [access rules](../project/architecture.md#assistant-access).
 
+**12 December · Pilot 1.2.** The offline matcher returned generic advice for a backlog of email. The pilot now distinguishes that from composing a message. For more context, start in ChatGPT and review the proposal in the original task. [Phone mode](../project/phone-assistant.md) shares titles, plans, deadlines and status after consent. Include Inbox, other days and History so a suggestion can account for the person’s other work. Ask separately about saved steps and notes. The assistant can read shared tasks and propose steps, with changes approved on the phone. Keep Room as the source of truth and preserve manual and offline help. Live ChatGPT testing is still pending.
+
 ## A manageable day
 
 One place to capture work removes a sorting decision. A missed day should leave the next day open. Filling today automatically would make a past plan override a new one.

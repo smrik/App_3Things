@@ -11,7 +11,7 @@ search: false
 
 [Using 3 Things](using-3-things.md) · [Install or update](../README.md#install-or-update-with-obtainium) · [Run docs](writing.md#run-the-docs)
 
-**Development build** — [Try offline task help, automatic recovery, deadlines, Android Share, History and reminders](using-3-things.md#in-the-development-build). The [Android release](https://github.com/smrik/App_3Things/releases/tag/v1.0.12) uses a local database. The separate MCP prototype cannot read or change that database.
+**Development build** — [Try offline task help, automatic recovery, deadlines, Android Share, History and reminders](using-3-things.md#in-the-development-build). The [Android release](https://github.com/smrik/App_3Things/releases/tag/v1.0.12) uses a local database. The [MCP phone pilot](project/phone-assistant.md) can share the planner for draft suggestions after you connect. The standard connector has its own list.
 
 ## How a task moves
 

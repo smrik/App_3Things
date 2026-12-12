@@ -34,6 +34,7 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.assistant.PhoneAssistant
 import com.example.data.Task
 import com.example.data.localDay
 import com.example.ui.components.*
@@ -41,14 +42,20 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import java.util.Locale
 
-private enum class InboxPanel { Menu, History, Reminders, Models }
+private enum class InboxPanel { Menu, History, Reminders, Models, Assistant }
 
 @Composable
-fun MainScreen(
+internal fun MainScreen(
     viewModel: TaskViewModel, dark: Boolean, onToggleTheme: () -> Unit, modifier: Modifier = Modifier,
     todayRequested: Boolean = false, onTodayShown: () -> Unit = {},
     sharedText: String? = null, onShareConsumed: () -> Unit = {},
+    assistant: PhoneAssistant = viewModel.assistant,
 ) {
+    val phone by assistant.state.collectAsStateWithLifecycle()
+    LifecycleResumeEffect(assistant) {
+        val watch = viewModel.watchPhone(assistant)
+        onPauseOrDispose { watch.cancel() }
+    }
     val (date, focusTasks) = viewModel.dailyPriorities.collectAsStateWithLifecycle().value
     val inbox by viewModel.backlogTasks.collectAsStateWithLifecycle()
     val today = currentLocalDate(viewModel)
@@ -231,6 +238,13 @@ fun MainScreen(
     }
     when (panel) {
         InboxPanel.Menu -> InboxMenu(onDismiss = { panel = null }, onOpen = { panel = it })
+        InboxPanel.Assistant -> AssistantDialog(
+            state = phone,
+            onConnect = { invite, steps, notes -> viewModel.phoneAction { assistant.connect(invite, steps, notes) } },
+            onRefresh = { viewModel.phoneAction { assistant.refresh() } },
+            onDisconnect = { viewModel.phoneAction { assistant.disconnect() } },
+            onDismiss = { panel = null },
+        )
         InboxPanel.Reminders -> com.example.ReminderDialog { panel = null }
         InboxPanel.Models -> ModelDialog(viewModel.coach.store) {
             panel = null
@@ -238,8 +252,11 @@ fun MainScreen(
         }
         else -> Unit
     }
-    if (inboxOpen) inbox.firstOrNull { it.id == detailId }?.let { task ->
-        InboxDetails(task, onDismiss = { detailId = null }, onDelete = {
+    if (inboxOpen && request == null) inbox.firstOrNull { it.id == detailId }?.let { task ->
+        val draft = phone.draftFor(task)
+        InboxDetails(task, onDismiss = { detailId = null }, onReview = draft?.let {
+            { request = StepRequest(task, StepMode.Assistant, it) }
+        }, onDelete = {
             detailId = null
             viewModel.deleteTask(task)
         }) { viewModel.setDeadline(task, it) }
@@ -247,11 +264,23 @@ fun MainScreen(
     val review = request
     val current = focusTasks.firstOrNull { it.id == detailId }
     if (review != null) {
-        ReviewSteps(review.snapshot(), review.mode, viewModel.coach, { request = null }, viewModel::saveSteps)
+        ReviewSteps(review, viewModel.coach, onDismiss = { request = null }, onReject = {
+            request = null
+            review.draftId?.let { id -> viewModel.phoneAction { assistant.dismiss(id) } }
+        }) { snapshot, steps ->
+            // A revoked or replaced draft must not be approved from a restored dialog.
+            val id = review.draftId
+            if (id != null && assistant.state.value.draftFor(snapshot)?.id != id) false
+            else viewModel.saveSteps(snapshot, steps)
+        }
     } else if (!inboxOpen && current != null) {
         val task = current
+        val draft = phone.draftFor(task)
         TaskDetails(
-            task, { detailId = null }, onEdit = { request = StepRequest(task, it) },
+            task, { detailId = null }, onEdit = { mode ->
+                request = StepRequest(task, mode, draft.takeIf { mode == StepMode.Assistant })
+            },
+            hasDraft = draft != null,
             onSubtask = { viewModel.toggleSubtask(task, it) },
             onUp = { viewModel.moveUp(task) }, onDown = { viewModel.moveDown(task) },
             onTomorrow = { detailId = null; viewModel.moveToNextDay(task) },
@@ -397,6 +426,7 @@ private fun InboxMenu(onDismiss: () -> Unit, onOpen: (InboxPanel) -> Unit) {
                 MenuAction("History") { onOpen(InboxPanel.History) }
                 MenuAction("Reminders") { onOpen(InboxPanel.Reminders) }
                 MenuAction("On-device models") { onOpen(InboxPanel.Models) }
+                MenuAction("ChatGPT") { onOpen(InboxPanel.Assistant) }
             }
         },
         confirmButton = { ActionLabel("Close", onDismiss) },

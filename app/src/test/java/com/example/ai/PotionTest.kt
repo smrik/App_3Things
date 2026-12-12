@@ -54,6 +54,15 @@ class PotionTest {
         assertEquals("pay", coach.suggest("Pay the electricity bill").category)
         assertEquals("tidy", coach.suggest("Clean up the kitchen").category)
         assertEquals("pack", coach.suggest("Pack for the weekend").category)
+        // A backlog calls for one small decision before composing a message.
+        for (title in listOf("Finally deal with those emails", "Catch up on email", "Sort my inbox")) {
+            val suggestion = coach.suggest(title)
+            assertEquals("$id: $title", "triage", suggestion.category)
+            assertEquals("Open the most recent unread email.", suggestion.steps.first())
+        }
+        assertEquals("message", coach.suggest("Reply to an email").category)
+        assertEquals("message", coach.suggest("Email landlord").category)
+        assertEquals("generic", coach.suggest("Finally deal with that thing").category)
         val report = File("build/reports/coach/$id.tsv")
         report.parentFile?.mkdirs()
         report.printWriter().use { out ->

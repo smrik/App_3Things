@@ -208,3 +208,7 @@ The development build and pilot leave Today’s three zones unchanged. Keep the 
 **Inbox.** Keep one list with **+** and **Help me choose** available directly. **Menu** opens one dialog containing **History**, **Reminders** and **On-device models**. Grouping these destinations frees space on narrow phones. Use **Plan** for the one action on each row. An up arrow could suggest reordering the list. Move the row’s **×** into task details as **Delete task** to separate deletion from promotion. Keep swipe left for quick deletion. Both routes offer **Undo**.
 
 In the [owner trial](../docs/project/private-pilot.md), check whether people can still find manual editing, deletion and settings. Watch for accidental deletes or a lost draft when revealing more steps.
+
+### 2026-12-12 · Review assistant drafts in place
+
+Keep Today unchanged. Open the optional connection from **Inbox → Menu → ChatGPT**. Show the host and sharing scope before connection. Saved steps and notes have separate permissions. On a task with a pending proposal, use **Review steps** in its details. Show all proposed actions together so the person sees what they are saving. Label the rejection action **Discard draft**. Saving appends reviewed steps and preserves checkmarks. The [phone pilot guide](../docs/project/phone-assistant.md) records the local checks.

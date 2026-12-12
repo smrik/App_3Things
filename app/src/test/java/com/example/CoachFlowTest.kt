@@ -10,7 +10,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.example.data.AppDatabase
 import com.example.data.Task
 import com.example.data.localDay
-import com.example.ui.readSteps
+import com.example.data.readSteps
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.*
@@ -173,6 +173,7 @@ class CoachFlowTest {
     }
 
     @Test fun staleReviewCannotOverwriteNewerStepsOrRestoreAnOldAssignment() = runBlocking(Dispatchers.IO) {
+        assertFalse(dao.saveSteps(task.copy(dateCreated = task.dateCreated - 1), """["Reused ID"]"""))
         assertTrue(dao.saveSteps(task, """["New"]"""))
         assertFalse(dao.saveSteps(task, """["Stale"]"""))
         val snapshot = dao.findTask(task.id)!!

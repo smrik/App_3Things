@@ -65,10 +65,11 @@ Tap **Plan** beside a task to put it in the first open slot on the selected day.
 
 **Help me choose** appears in Inbox when there’s room on the selected day. It puts the earliest deadlines first, followed by the oldest tasks. Uncheck any suggestions you don’t want. Confirm the plan to fill empty slots or cancel to leave everything in Inbox.
 
-The task list and **+** are right in Inbox. Tap **Menu** to open a single dialog with three choices.
+The task list and **+** are right in Inbox. Tap **Menu** to find these controls.
 
 - **History** lets you search finished work by title. The weekly total starts on Monday. The seven-day view counts each day with at least one finished priority once, including today.
 - **Reminders** lets you choose a local time and tap **Turn on**. Allow notifications if Android asks. Android may delay delivery. The reminder appears only for unfinished priorities. Snooze for 15 minutes when there’s time left today, or return to **Reminders** to turn it off.
+- **ChatGPT** opens the optional [phone pilot](project/phone-assistant.md) connection. With a private host, you can ask for steps in chat, open the task and tap **Review steps**. Edit and save what helps, or tap **Discard draft**.
 - **On-device models** lets you [choose the model](#choose-an-offline-model) used by **Help me start**.
 
 ### Choose an offline model

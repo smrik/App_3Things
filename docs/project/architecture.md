@@ -1,6 +1,6 @@
 # Technical architecture
 
-The phone and the MCP prototype have separate stores. The proposed service gives the phone, web and approved assistants a shared set of tasks only after the person enables sync.
+Room holds the phone’s tasks. The standard MCP prototype has a separate store. The optional [phone pilot](phone-assistant.md) shares a temporary snapshot for draft suggestions. The proposed service gives the phone, web and approved assistants a shared set of tasks only after the person enables sync.
 
 ## What runs today
 
@@ -10,6 +10,7 @@ The phone and the MCP prototype have separate stores. The proposed service gives
 | Storage in v1.0.12 | Room v3 uses integer IDs. A task stores title, notes, JSON subtasks, creation and completion times, focus state, slot and planned date. There is no separate deadline. | [Task](../../app/src/main/java/com/example/data/Task.kt) · [AppDatabase](../../app/src/main/java/com/example/data/AppDatabase.kt) |
 | Today in v1.0.12 | The counter uses `X / 3`. Inbox offers a manual action for yesterday’s unfinished work. It fills free slots today before sending surplus to Inbox. The widget and notification receive the selected day’s tasks. | [Priority rows](../../app/src/main/java/com/example/ui/Priorities.kt) · [Notifications](../../app/src/main/java/com/example/AppNotifier.kt) |
 | Breakdown in v1.0.12 | With an API key, this release could send the title and notes to Google. The development build uses local matching. Android system backup is enabled separately. | [Released Gemini client](https://github.com/smrik/App_3Things/blob/v1.0.12/app/src/main/java/com/example/data/GeminiApi.kt) · [Manifest](../../app/src/main/AndroidManifest.xml) |
+| Private phone pilot | A dedicated host can read shared tasks, dates and status, and stage drafts for open tasks. Each new connection needs explicit approval. | [Android client](../../app/src/main/java/com/example/assistant/PhoneAssistant.kt) · `connector/three_things/phone.py` |
 | Separate MCP prototype | Python serves desktop clients over stdio or remote clients over Streamable HTTP. SQLite stores tasks per owner. Desktop and hosted profiles are separate. | In a prototype checkout see `connector/three_things/` and `connector/tests/`. |
 
 ## Offline changes first
@@ -72,7 +73,9 @@ Use managed EU hosting. Evaluate Supabase against cost, data residency, backup a
 
 ## Assistant access
 
-The Model Context Protocol (MCP) lets an assistant call task tools. The prototype exposes list, add, edit, move and complete or reopen. Hosted access uses one-time invitations and OAuth with PKCE. Its broad grant includes notes and edits. It has no delete tool, per-action approval or phone sync.
+The Model Context Protocol (MCP) lets an assistant call task tools. The standard prototype exposes list, add, edit, move and complete or reopen. Hosted access uses one-time invitations and OAuth with PKCE. Its broad grant includes notes and edits. It has no delete tool, per-action approval or phone sync.
+
+Phone mode uses its own HTTPS origin, database, OAuth scope and three tools. The phone exchanges a one-time invitation for its own credential. Private Android storage excluded from backup holds that credential and a separate key. A keyed reference binds each proposal to the task, creation time, title, assignment and prior steps. Saved steps and notes each require an explicit choice on the phone. The tools list task summaries, fetch shared details by reference and propose steps on open tasks. Only the local approval action can append steps. The server discards stale snapshots and drafts, tracks rejected proposals to suppress retries and removes shared data on disconnect. [Check both accounts](phone-assistant.md#check-isolation-and-disconnect) before release.
 
 The planned service must identify the owner and assistant from the authorized session on every call. Keep credentials on the server. Enforce access before reading or writing, and filter tool results, errors and logs. Treat task contents as user data.
 

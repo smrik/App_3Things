@@ -8,7 +8,7 @@ Work in small changes with a visible result and a test. The phases give the inte
 
 [Android v1.0.12](https://github.com/smrik/App_3Things/releases/tag/v1.0.12) has a working offline board. One card holds three rows. The selected day has a solid fill and today has an inset outline. The [archive test](app/src/test/java/com/example/ArchivePriorityTest.kt) covers completing and clearing a priority. The December 11 review covered both themes at 320 dp and 393 dp. See the [Today decision log](design/DESIGN.md#android-today-decision-log).
 
-The separate MCP prototype proves a task workflow against its own database. Shared phone tasks and public assistant access remain planned work. The development build includes offline task help.
+The standard MCP prototype uses its own database. The [private phone pilot](docs/project/phone-assistant.md) tests draft suggestions against the Android board. General sync and public assistant access remain planned work. The development build includes offline task help.
 
 ## Missed days
 
@@ -43,7 +43,7 @@ Run an in-place upgrade from v1.0.12 on a test phone before releasing the offlin
 
 ## Phase 2 — Local AI and private pilot
 
-**Local implementation ready for device testing.** The app includes Potion 2M, optional Potion 8M, editable first steps and breakdowns, and an Inbox plan for approval. See [measurements and remaining checks](docs/project/offline-models.md). The private pilot has not started.
+**Local implementation ready for device testing.** The app includes Potion 2M, optional Potion 8M, editable first steps and breakdowns, and an Inbox plan for approval. See [measurements and remaining checks](docs/project/offline-models.md). The owner tried the offline suggestions. The email backlog example led to a new offline action and a local test of phone drafts.
 
 - [Test the model and runtime](docs/project/architecture.md#on-device-ai) against the full APK size target, redistribution terms and device limits. Record quality on realistic sample tasks.
 - On a fresh offline install, try **Help me start** with and without saved steps. Edit the first idea and tap **Show more steps**. Confirm that the editor keeps the edit and the same task. Cancel the draft and decline a proposed plan. Verify that nothing changes without approval.
@@ -58,6 +58,8 @@ Choose a managed EU service after checking the [budget and privacy decisions](do
 **Pass when** a populated phone can join an existing account safely. Edit on two devices while one is offline. Reconnect and verify independent edits merge, conflicting values require a choice and another user sees nothing. Round-trip JSON and CSV. Delete the cloud account and reopen the offline copy without uploading it again.
 
 ## Phase 4 — Connect assistants
+
+**Early experiment in Pilot 1.2.** Phone mode supports a narrow path before full sync. An opted-in phone shares summaries from Inbox, planned days and History. Saved steps and notes have separate permissions. An assistant can propose up to three steps and the person reviews them on the phone. Local tests use the MCP SDK. Live ChatGPT qualification still needs a dedicated HTTPS host, OAuth pairing and a physical phone.
 
 Use the shared task service and [per-assistant permissions](docs/project/architecture.md#assistant-access). Provide connection controls on phone and web. Start with ChatGPT over authenticated HTTPS. Qualify Claude next, then a specific Gemini client. The old in-app Gemini API has been removed from the development build.
 

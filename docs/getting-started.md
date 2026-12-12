@@ -32,10 +32,10 @@ The board opens on Today. Debug and signed builds use the same package ID with d
 
 ## Build the owner trial
 
-After Android setup, package **3 Things Pilot 1.1** with the same local test key as the first pilot.
+After Android setup, package **3 Things Pilot 1.2** with the same local test key as the first pilot.
 
 ```sh
-./gradlew :app:assemblePilot -PreleaseVersionCode=2 -PreleaseVersionName=1.1
+./gradlew :app:assemblePilot -PreleaseVersionCode=3 -PreleaseVersionName=1.2
 ```
 
 The result is `app/build/outputs/apk/pilot/app-pilot.apk`. Check the label **3 Things Pilot** and app ID `com.aistudio.threethings.bkhvmz.pilot`. The pilot has separate storage, disables Android cloud backup and works alongside the signed app. Android checks the key and version code when updating an existing pilot install. Use [the owner trial](project/private-pilot.md) to check the workflow. Only the release build goes through Obtainium.
@@ -50,7 +50,7 @@ Open the PNGs in `app/build/outputs/previews/`. Check light and dark at 320 dp a
 
 ## Connector prototype
 
-Use this section only in a checkout with the separate `connector/` source. It needs Python 3.11 or newer, SQLite 3.35 or newer and [uv](https://docs.astral.sh/uv/getting-started/installation/). Start at the repository root.
+The connector needs Python 3.11 or newer, SQLite 3.35 or newer and [uv](https://docs.astral.sh/uv/getting-started/installation/). Start at the repository root.
 
 ```sh
 cd connector
@@ -59,6 +59,6 @@ uv run --locked python -m unittest discover -s tests -v
 uv run --locked python bundle.py
 ```
 
-Expect `OK` from the tests and a desktop extension plus a source archive in `dist/`. The tests use temporary databases and local connections. See `connector/README.md` in that checkout for desktop or private host setup. Only use test data when evaluating [the current permissions](project/architecture.md#assistant-access).
+Expect `OK` from the tests and a desktop extension plus a source archive in `dist/`. The tests use temporary databases and local connections. The [phone pilot](project/phone-assistant.md) uses its own host mode. On Linux and macOS, run `./gradlew :app:testDebugUnitTest --tests com.example.PhoneInteropTest --rerun-tasks` from the repository root after setting up the connector. The Android test sends synthetic requests to an in-process Python server and uses the MCP SDK to propose steps. It skips when `connector/.venv/bin/python` is unavailable. Only use test data when evaluating [the current permissions](project/architecture.md#assistant-access).
 
 [Docs hub](index.md) · [Cloud environment](../PLAN.md#development-environment) · [CI workflow](../.github/workflows/build.yml)

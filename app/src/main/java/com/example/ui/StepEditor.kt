@@ -27,7 +27,7 @@ import java.io.Serializable
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
-internal enum class StepMode { Start, Manual }
+internal enum class StepMode { Start, Manual, Assistant }
 
 private const val CHECKED = "✓ "
 private val whitespace = Regex("\\s+")
@@ -52,10 +52,11 @@ internal fun StepEditor(
     mode: StepMode,
     onDismiss: () -> Unit,
     existing: List<String> = emptyList(),
+    onReject: (() -> Unit)? = null,
     onSave: suspend (List<String>) -> Boolean,
 ) {
     // Help me start only appends. Manual editing owns the full list, including any repeated titles.
-    val retained = if (mode == StepMode.Start) existing else emptyList()
+    val retained = if (mode != StepMode.Manual) existing else emptyList()
     val retainedLength = remember(retained) { retained.sumOf { it.length } }
     val savedKeys = remember(retained) { retained.mapTo(mutableSetOf()) { it.stepKey() } }
     val choices = remember(initial, mode, savedKeys) {
@@ -75,7 +76,7 @@ internal fun StepEditor(
     var saving by remember { mutableStateOf(false) }
     var error by rememberSaveable { mutableStateOf<StepError?>(null) }
     val scope = rememberCoroutineScope()
-    val draftKeys = if (mode == StepMode.Start) steps.filter { it.text.isNotBlank() }.map { it.text.stepKey() } else emptyList()
+    val draftKeys = if (mode != StepMode.Manual) steps.filter { it.text.isNotBlank() }.map { it.text.stepKey() } else emptyList()
     val duplicate = draftKeys.any { it in savedKeys } || draftKeys.size != draftKeys.distinct().size
     val remaining = if (mode == StepMode.Start && !expanded) {
         choices.drop(1).filterNot { it.stepKey() in draftKeys }
@@ -87,6 +88,7 @@ internal fun StepEditor(
     val tooLong = totalLength > MAX_DRAFT_CHARS || error == StepError.TooLong
     val ready = clearing || (steps.isNotEmpty() && steps.all { it.text.isNotBlank() } && !duplicate && !tooLong)
     val title = when {
+        mode == StepMode.Assistant -> "Assistant draft"
         mode == StepMode.Manual -> "Edit steps"
         choices.isEmpty() -> "Add a step"
         expanded || steps.size > 1 -> "Review steps"
@@ -131,7 +133,7 @@ internal fun StepEditor(
                     Text(title, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
                     Text(taskTitle, style = MaterialTheme.typography.bodyLarge, color = colors.secondary,
                         maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    if (mode == StepMode.Start && choices.isEmpty()) {
+                    if (mode != StepMode.Manual && choices.isEmpty()) {
                         Text("No new suggestions. You can write your own step.", style = MaterialTheme.typography.bodyMedium)
                     } else if (retained.isNotEmpty()) {
                         Text("Your saved steps will stay in place.", style = MaterialTheme.typography.bodyMedium)
@@ -232,7 +234,8 @@ internal fun StepEditor(
                     Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
                 ) {
-                    ActionLabel("Cancel", onDismiss, Modifier.testTag("step_cancel"), enabled = !saving)
+                    ActionLabel(if (onReject != null) "Discard draft" else "Cancel", onReject ?: onDismiss,
+                        Modifier.testTag("step_cancel"), enabled = !saving)
                     ActionLabel(
                         when {
                             saving -> "Saving…"

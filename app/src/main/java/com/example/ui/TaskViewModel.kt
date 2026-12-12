@@ -5,6 +5,8 @@ import android.widget.Toast
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.ai.LocalCoach
+import com.example.assistant.HttpPhoneApi
+import com.example.assistant.PhoneAssistant
 import com.example.data.AppDatabase
 import com.example.data.Task
 import com.example.data.TaskRepository
@@ -25,6 +27,7 @@ class TaskViewModel(application: Application) : AndroidViewModel(application) {
     val completedTasks: StateFlow<List<Task>>
 
     internal val coach by lazy { LocalCoach(application) }
+    internal val assistant: PhoneAssistant
 
     private val today = MutableStateFlow(localDay())
     private val selectedDate = MutableStateFlow(today.value)
@@ -39,6 +42,7 @@ class TaskViewModel(application: Application) : AndroidViewModel(application) {
         val database = AppDatabase.getDatabase(application)
         val taskDao = database.taskDao()
         repository = TaskRepository(taskDao)
+        assistant = PhoneAssistant(application.noBackupFilesDir, HttpPhoneApi()) { repository.allTasks.first() }
 
         val scheduledTasks = repository.focusTasks.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
         dailyPriorities = combine(selectedDate, scheduledTasks) { date, scheduled ->
@@ -73,6 +77,16 @@ class TaskViewModel(application: Application) : AndroidViewModel(application) {
                 com.example.AppNotifier.updateNotificationAndWidget(application, tasks)
             }
         }
+    }
+
+    // Observe invalidations only. An unpaired phone never loads its task list for the connector.
+    internal fun watchPhone(link: PhoneAssistant) = viewModelScope.launch {
+        val changes = AppDatabase.getDatabase(getApplication()).invalidationTracker.createFlow("tasks")
+        combine(today, changes) { _, _ -> Unit }.conflate().collect { link.refresh() }
+    }
+
+    internal fun phoneAction(action: suspend () -> Unit) {
+        viewModelScope.launch { action() }
     }
 
     // Called on first resume, later resumes and system date/time changes, never on tab selection.
