@@ -40,7 +40,11 @@ try {
     npm([command, '--prefix', '.', '--global=false', '--workspaces=false', '--include=dev'])
     unlinkSync(pending)
   }
-  npm(['run', 'docs:open', '--prefix', '.', '--workspaces=false'])
+  const { createServer } = await import('vitepress')
+  const server = await createServer(docs, { open: true })
+  await server.listen()
+  server.printUrls()
+  process.once('SIGINT', () => server.close())
 } catch (error) {
   console.error(error.message)
   process.exitCode = 1
