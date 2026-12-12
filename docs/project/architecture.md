@@ -44,7 +44,7 @@ The development build bundles Potion 2M. [LocalCoach](../../app/src/main/java/co
 The [evaluation record](offline-models.md) covers the optional model, privacy, licensing and test results. The goal remains **under 200 MB for the whole initial APK**. Before distribution, run the following checks.
 
 1. Check redistribution rights for the weights and runtime. Measure the signed APK, installed size, peak memory, response time and battery impact on real phones. Record Android version, device and languages tested.
-2. Start a fresh install in airplane mode. Ask for one first action and a short breakdown. Check relevance, invented details and whether a person can start immediately. A failure must preserve existing steps and leave manual editing available.
+2. Start a fresh install in airplane mode. Tap **Help me start**, edit the first suggestion and tap **Show more steps**. Check that the extra steps match the same priority and preserve the edit. Review relevance, invented details and whether a person can start immediately. A failure must preserve existing steps and leave manual editing available.
 3. Show optional models with download size, required space and compatibility. Download only on request. Stage the file, verify its integrity against trusted metadata, then activate it. Test interruption, low storage and a failed integrity check.
 4. Keep a working model during upgrades. Preserve the chosen model across app updates when compatible. Removing the active download returns to the bundled starter. Allow personalization only after opt-in.
 

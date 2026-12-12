@@ -3,6 +3,7 @@ package com.example
 import android.app.DatePickerDialog
 import android.content.Context
 import android.content.DialogInterface
+import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -60,17 +61,23 @@ class DeadlineFlowTest {
             ui.onNodeWithText("DUE 2032-02-29").assertIsDisplayed()
             ui.onNodeWithText("Renew library card").performClick()
             ui.onNodeWithText("Due 2032-02-29").assertIsDisplayed()
-            ui.onNodeWithText("Done").performClick()
-            ui.onNodeWithContentDescription("Promote to focus").performClick()
+            ui.onNodeWithText("Close").performClick()
+            ui.onNodeWithText("Plan").assertContentDescriptionEquals("Plan Renew library card").performClick()
             waitForText("Inbox is clear")
 
             ui.onNodeWithText("PRIORITIES").performClick()
             waitForText("Renew library card")
             ui.onNodeWithTag("focus_slot_1").performClick()
             ui.onNodeWithText("Due 2032-02-29").assertIsDisplayed()
+            ui.onNodeWithTag("choose_deadline").assertDoesNotExist()
+            ui.onNodeWithContentDescription("Remove deadline").assertDoesNotExist()
+            ui.onNodeWithTag("task_more").performClick()
+            ui.onNodeWithText("Add steps").assertIsDisplayed()
             ui.onNodeWithContentDescription("Remove deadline").performClick()
             waitForText("Add deadline")
-            ui.onNodeWithText("Done").performClick()
+            ui.onNodeWithText("Back").performClick()
+            ui.onNodeWithText("Due 2032-02-29").assertDoesNotExist()
+            ui.onNodeWithText("Close").performClick()
             val priority = runBlocking(Dispatchers.IO) { dao.getFocusTasksByDateNow(localDay()).single() }
             assertEquals(saved.id, priority.id)
             assertEquals(1, priority.focusSlot)

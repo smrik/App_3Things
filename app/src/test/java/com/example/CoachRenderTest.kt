@@ -54,6 +54,17 @@ class CoachRenderTest {
             ui.onNodeWithText("DUE TODAY").assertIsDisplayed()
             save("inbox-$theme", dialog = false)
 
+            ui.onNodeWithText("Menu").performClick()
+            ui.onNodeWithText("History").assertIsDisplayed()
+            save("menu-$theme", dialog = true)
+            ui.onNodeWithText("On-device models").performClick()
+            ui.waitUntil(10_000) {
+                ui.onAllNodesWithText("IN USE · POTION 2M").fetchSemanticsNodes().isNotEmpty()
+            }
+            ui.onNodeWithText("Download").assertIsEnabled()
+            save("models-$theme", dialog = true)
+            ui.onNodeWithText("Close").performClick()
+
             ui.onNodeWithTag("plan_open").performClick()
             ui.onNodeWithTag("plan_confirm").assertIsEnabled()
             ui.onNodeWithText("Due today").assertIsDisplayed()
@@ -64,22 +75,24 @@ class CoachRenderTest {
             ui.onNodeWithTag("focus_slot_1").performClick()
             ui.onNodeWithText("Help me start").assertIsDisplayed()
             save("details-$theme", dialog = true)
-            ui.onNodeWithText("Break it down").performScrollTo().performClick()
+            ui.onNodeWithText("Help me start").performClick()
             ui.waitUntil(15_000) {
                 ui.onAllNodesWithTag("step_input_1").fetchSemanticsNodes().isNotEmpty()
             }
+            ui.onNodeWithText("Suggested first step").assertIsDisplayed()
+            ui.onNodeWithTag("step_input_2").assertDoesNotExist()
+            save("first-$theme", dialog = true)
+            ui.onNodeWithText("Show more steps").performScrollTo().performClick()
             ui.onNodeWithText("Review steps").assertIsDisplayed()
             save("steps-$theme", dialog = true)
             ui.onNodeWithTag("step_cancel").performClick()
 
-            ui.onNodeWithText("On-device models").performScrollTo().performClick()
-            ui.waitUntil(10_000) {
-                ui.onAllNodesWithText("IN USE · POTION 2M").fetchSemanticsNodes().isNotEmpty()
-            }
-            ui.onNodeWithText("Download").assertIsEnabled()
-            save("models-$theme", dialog = true)
+            ui.onNodeWithTag("task_more").performClick()
+            ui.onNodeWithText("Add steps").assertIsDisplayed()
+            save("options-$theme", dialog = true)
+            ui.onNodeWithText("Back").performClick()
+            ui.onNodeWithText("Help me start").assertIsDisplayed()
             ui.onNodeWithText("Close").performClick()
-            ui.onNodeWithText("Done").performClick()
         }
     }
 

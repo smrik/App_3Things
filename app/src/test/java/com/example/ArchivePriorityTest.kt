@@ -75,6 +75,9 @@ class ArchivePriorityTest {
         compose.waitUntil(15_000) {
             runCatching { clearCompleted.performScrollTo().assertIsDisplayed() }.isSuccess
         }
+        compose.onNodeWithText("Help me start").assertDoesNotExist()
+        compose.onNodeWithTag("demote_task_1").assertDoesNotExist()
+        compose.onNodeWithTag("task_more").assertIsDisplayed()
         clearCompleted.performClick()
         val emptySlot = compose.onNodeWithTag("empty_slot_1")
         compose.waitUntil(15_000) {

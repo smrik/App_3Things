@@ -2,7 +2,7 @@
 
 **Development build · 12 December 2026** · [Try it in the app](../using-3-things.md#get-help-starting-a-task)
 
-The app includes a small English model. It reads a priority title and picks editable steps from a list of common activities. A person can ask for one starting action, review a breakdown, or write steps by hand. The app saves the draft only after approval.
+The app includes a small English model. It reads a priority title and picks editable steps from a list of common activities. **Help me start** shows one suggestion, even for an unfinished priority with saved steps. **Show more steps** reveals the remaining suggestions for that priority in the same draft. The app saves only after approval. To write steps by hand, open **More options** in the priority’s details.
 
 For “Book a dentist appointment”, the first step is “Find the dentist’s phone number or booking page.” The matcher can get the activity wrong. Both models treated “Reserve a slot for the dog's yearly checkup” as travel. Choosing the right category also leaves room for a poor first step. Check usefulness with people during the pilot.
 
@@ -28,7 +28,7 @@ The [Kotlin matcher](../../app/src/main/java/com/example/ai/TaskCoach.kt) reads 
 - Matching uses the title only. Notes and history stay outside the model. There is no remote inference, training on personal data or analytics. Android system backups follow the app’s separate [backup settings](../../app/src/main/AndroidManifest.xml).
 - Only **Download** or **Retry** starts a request to Hugging Face for the optional weights. The host can see the connection and requested file. The request contains no task data.
 - The [installer](../../app/src/main/java/com/example/ai/ModelStore.kt) checks free space, downloads over HTTPS and verifies both length and SHA-256 before renaming a temporary file. The model lives in private app storage excluded from backup. **Use Potion 8M** is a separate choice. Removing it restores the starter. A failed transfer leaves the starter available.
-- Minish Lab publishes the weights under MIT. The shared vocabulary derives from BERT under Apache 2.0. Open **On-device models → Model licenses** to review the [bundled notices](../../app/src/main/assets/coach/NOTICE.txt). Recheck terms and update the pinned hashes, vocabulary and tests before replacing a model.
+- Minish Lab publishes the weights under MIT. The shared vocabulary derives from BERT under Apache 2.0. Open **Inbox → Menu → On-device models → Model licenses** to review the [bundled notices](../../app/src/main/assets/coach/NOTICE.txt). Recheck terms and update the pinned hashes, vocabulary and tests before replacing a model.
 
 ## Reproduce the comparison
 
@@ -47,7 +47,9 @@ curl -fL 'https://huggingface.co/minishlab/potion-base-8M/resolve/bf8b056651a2c2
 
 ## Verification record
 
-On 12 December, all 80 host tests passed. A second visual review covered ten 320 dp renders across light and OLED dark. The separate [owner trial](private-pilot.md) APK measured 14,768,498 bytes. Its test signature, app ID, alignment and bundled model digest were verified. The regular unsigned release APK measured 14,760,294 bytes.
+**Pilot 1.0, 12 December.** All 80 host tests passed. A second visual review covered ten 320 dp renders across light and OLED dark. The separate [owner trial](private-pilot.md) APK measured 14,768,498 bytes. Its test signature, app ID, alignment and bundled model digest were verified. The regular unsigned release APK measured 14,760,294 bytes.
+
+**Pilot 1.1, 12 December.** All 87 host tests passed, including cancel and retry, saving edited suggestions and undoing deletion. An independent reviewer checked 16 renders at 320 dp in light and OLED dark. All eight Today renders matched the previous pilot byte for byte. The 14,768,494-byte pilot APK uses version code 2 and the same app ID and test key as Pilot 1.0. We verified its signature, alignment, backup setting and bundled model digest.
 
 Device checks remain open. The API 36 software emulator installed the debug app, then Android’s package service restarted during installation of the pilot and test APKs. We could not verify a launch or collect device timings. Repeat on a physical phone or a hardware-accelerated emulator before release.
 

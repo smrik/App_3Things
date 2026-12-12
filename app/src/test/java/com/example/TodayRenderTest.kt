@@ -56,16 +56,18 @@ class TodayRenderTest {
             }
         }
         ui.waitUntil(10000) { ui.onAllNodesWithText("INBOX · 2").fetchSemanticsNodes().isNotEmpty() }
-        ui.onNodeWithText("INBOX · 2").performClick()
         for (theme in listOf("light", "oled")) {
             if (theme == "oled") ui.onNodeWithContentDescription("Switch to dark mode").performClick()
+            ui.onNodeWithText("INBOX · 2").performClick()
             ui.onNodeWithText("DUE TODAY").assertIsDisplayed()
             save("inbox-$theme")
+            ui.onNodeWithText("Menu").performClick()
             ui.onNodeWithText("History", ignoreCase = true).performClick()
             ui.waitUntil(5000) { ui.onAllNodesWithText("Send the project brief").fetchSemanticsNodes().isNotEmpty() }
             ui.onNodeWithText("1 active day").assertIsDisplayed()
             save("history-$theme")
             ui.onNodeWithText("INBOX").performClick()
+            ui.onNodeWithText("PRIORITIES").performClick()
         }
     }
 

@@ -18,7 +18,7 @@ function projectLinks(md) {
         .replace(/^(?:\.\.\/)*PLAN\.md/, '/roadmap.md')
         .replace(/^(?:\.\.\/)*README\.md/, '/android.md')
         .replace(/^(?:\.\.\/)*design\/DESIGN\.md/, '/design.md')
-        .replace(/^docs\//, '/')
+        .replace(/^(?:\.\.\/)*docs\//, '/')
         .replace(/^(?:\.\.\/)*(app\/|gradle\/|\.github\/)/,
           repository + (href.endsWith('/') ? '/tree/main/$1' : '/blob/main/$1'))
       link.attrSet('href', url)

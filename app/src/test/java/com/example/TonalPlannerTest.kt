@@ -144,6 +144,7 @@ class TonalPlannerTest {
         waitForText("0 / 1 DONE")
         assertTrue(runBlocking(Dispatchers.IO) { dao.getCompletedTasks().first().isEmpty() })
         ui.onNodeWithTag("focus_slot_2").performClick()
+        ui.onNodeWithTag("task_more").performClick()
         ui.onNodeWithTag("demote_task_2").performScrollTo().performClick()
         waitForText("INBOX · 1")
         waitForText("Moved \"Buy cereal\" to Inbox")

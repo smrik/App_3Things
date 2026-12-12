@@ -30,6 +30,7 @@ import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.DialogProperties
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -39,6 +40,8 @@ import com.example.ui.components.*
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import java.util.Locale
+
+private enum class InboxPanel { Menu, History, Reminders, Models }
 
 @Composable
 fun MainScreen(
@@ -52,15 +55,13 @@ fun MainScreen(
     val days = remember(viewModel, today, Locale.getDefault()) { viewModel.getCalendarDays() }
 
     var inboxOpen by rememberSaveable { mutableStateOf(false) }
-    var historyOpen by rememberSaveable { mutableStateOf(false) }
-    var reminderOpen by rememberSaveable { mutableStateOf(false) }
+    var panel by rememberSaveable { mutableStateOf<InboxPanel?>(null) }
     var planDay by rememberSaveable { mutableStateOf<String?>(null) }
     var choosingSlot by rememberSaveable { mutableStateOf<Int?>(null) }
     var composeSlot by rememberSaveable { mutableStateOf<Int?>(null) }
     var composing by rememberSaveable { mutableStateOf(false) }
     var detailId by rememberSaveable { mutableStateOf<Int?>(null) }
     var request by rememberSaveable { mutableStateOf<StepRequest?>(null) }
-    var models by rememberSaveable { mutableStateOf(false) }
     var replaceId by rememberSaveable { mutableStateOf<Int?>(null) }
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
@@ -68,7 +69,10 @@ fun MainScreen(
     val colors = MaterialTheme.colorScheme
 
     val capture by viewModel.capture.collectAsStateWithLifecycle()
-    val sharing = sharedText != null && !composing && !reminderOpen && planDay == null && detailId == null && replaceId == null
+    // Queue incoming intents until the active dialog (including a download) closes.
+    val canInterrupt = !composing && planDay == null && detailId == null && replaceId == null &&
+        (panel == null || panel == InboxPanel.History)
+    val sharing = sharedText != null && canInterrupt
     if (sharing || composing) {
         val slot = if (sharing) null else composeSlot
         fun closeCapture() {
@@ -92,18 +96,18 @@ fun MainScreen(
         }
     }
     // A widget or reminder tap must not discard an edit, or change its target day.
-    if (todayRequested && !composing && sharedText == null && !reminderOpen && planDay == null && detailId == null && replaceId == null) {
+    if (todayRequested && sharedText == null && canInterrupt) {
         LaunchedEffect(Unit) {
             viewModel.selectDate(today)
-            historyOpen = false
+            panel = null
             inboxOpen = false
             choosingSlot = null
             onTodayShown()
         }
     }
-    if (historyOpen) {
+    if (panel == InboxPanel.History) {
         val completed by viewModel.completedTasks.collectAsStateWithLifecycle()
-        HistoryScreen(completed, today, { historyOpen = false }, modifier)
+        HistoryScreen(completed, today, { panel = null }, modifier)
         return
     }
 
@@ -115,7 +119,7 @@ fun MainScreen(
         inboxOpen = false
         choosingSlot = null
     }
-    BackHandler(enabled = inboxOpen && !composing) { closeInbox() }
+    BackHandler(enabled = inboxOpen && !composing && panel == null) { closeInbox() }
     LaunchedEffect(viewModel) {
         viewModel.undoMessageEvent.collectLatest { action ->
             val result = snackbar.showSnackbar(action.message, actionLabel = "Undo", duration = SnackbarDuration.Short)
@@ -131,7 +135,7 @@ fun MainScreen(
                 days = days, date = date, today = today, onSelect = viewModel::selectDate,
                 inboxTitle = if (!inboxOpen) null else if (choosingSlot == null) "Inbox" else "Choose from inbox",
                 dark = dark, onToggleTheme = onToggleTheme,
-                onHistory = { historyOpen = true }, onReminder = { reminderOpen = true },
+                onMenu = if (inboxOpen && choosingSlot == null) ({ panel = InboxPanel.Menu }) else null,
             )
         },
         bottomBar = {
@@ -225,23 +229,29 @@ fun MainScreen(
             viewModel.applyPlan(day, proposed).also { if (it) closeInbox() }
         }
     }
-    if (reminderOpen) com.example.ReminderDialog { reminderOpen = false }
+    when (panel) {
+        InboxPanel.Menu -> InboxMenu(onDismiss = { panel = null }, onOpen = { panel = it })
+        InboxPanel.Reminders -> com.example.ReminderDialog { panel = null }
+        InboxPanel.Models -> ModelDialog(viewModel.coach.store) {
+            panel = null
+            scope.launch { viewModel.coach.release() }
+        }
+        else -> Unit
+    }
     if (inboxOpen) inbox.firstOrNull { it.id == detailId }?.let { task ->
-        InboxDetails(task, { detailId = null }) { viewModel.setDeadline(task, it) }
+        InboxDetails(task, onDismiss = { detailId = null }, onDelete = {
+            detailId = null
+            viewModel.deleteTask(task)
+        }) { viewModel.setDeadline(task, it) }
     }
     val review = request
     val current = focusTasks.firstOrNull { it.id == detailId }
-    if (models) {
-        ModelDialog(viewModel.coach.store) {
-            models = false
-            scope.launch { viewModel.coach.release() }
-        }
-    } else if (review != null) {
+    if (review != null) {
         ReviewSteps(review.snapshot(), review.mode, viewModel.coach, { request = null }, viewModel::saveSteps)
     } else if (!inboxOpen && current != null) {
         val task = current
         TaskDetails(
-            task, { detailId = null }, onEdit = { request = StepRequest(task, it) }, onModels = { models = true },
+            task, { detailId = null }, onEdit = { request = StepRequest(task, it) },
             onSubtask = { viewModel.toggleSubtask(task, it) },
             onUp = { viewModel.moveUp(task) }, onDown = { viewModel.moveDown(task) },
             onTomorrow = { detailId = null; viewModel.moveToNextDay(task) },
@@ -280,7 +290,7 @@ private fun currentLocalDate(viewModel: TaskViewModel): String {
 private fun PlannerTopRail(
     days: List<DayState>, date: String, today: String, onSelect: (String) -> Unit,
     inboxTitle: String?, dark: Boolean, onToggleTheme: () -> Unit,
-    onHistory: () -> Unit, onReminder: () -> Unit,
+    onMenu: (() -> Unit)?,
 ) {
     val colors = MaterialTheme.colorScheme
     val todayIndex = days.indexOfFirst { it.dateString == today }
@@ -321,17 +331,15 @@ private fun PlannerTopRail(
             if (inboxTitle == null) {
                 MicroLabel(days[visibleIndex].caption)
                 Spacer(Modifier.width(12.dp))
-            } else if (inboxTitle == "Inbox") {
-                ActionLabel("History", onHistory)
-                IconAction(Mark.Bell, "Reminders", onReminder)
-                Spacer(Modifier.width(8.dp))
+                Box(
+                    Modifier.size(28.dp).semantics {
+                        contentDescription = if (dark) "Switch to light mode" else "Switch to dark mode"
+                    }.pressAction(onClick = onToggleTheme).background(colors.surface, TileShape),
+                    contentAlignment = Alignment.Center,
+                ) { Glyph(if (dark) Mark.Sun else Mark.Moon, Modifier.size(16.dp)) }
+            } else if (onMenu != null) {
+                ActionLabel("Menu", onMenu, Modifier.testTag("inbox_menu"))
             }
-            Box(
-                Modifier.size(28.dp).semantics {
-                    contentDescription = if (dark) "Switch to light mode" else "Switch to dark mode"
-                }.pressAction(onClick = onToggleTheme).background(colors.surface, TileShape),
-                contentAlignment = Alignment.Center,
-            ) { Glyph(if (dark) Mark.Sun else Mark.Moon, Modifier.size(16.dp)) }
         }
         if (inboxTitle == null) {
             HorizontalPager(
@@ -374,6 +382,38 @@ private fun PlannerTopRail(
 }
 
 @Composable
+private fun InboxMenu(onDismiss: () -> Unit, onOpen: (InboxPanel) -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    AlertDialog(
+        modifier = Modifier.width(plannerDialogWidth()),
+        properties = DialogProperties(usePlatformDefaultWidth = false),
+        shape = TileShape,
+        containerColor = colors.surface,
+        textContentColor = colors.onSurface,
+        onDismissRequest = onDismiss,
+        title = { MicroLabel("INBOX MENU", color = colors.secondary) },
+        text = {
+            Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
+                MenuAction("History") { onOpen(InboxPanel.History) }
+                MenuAction("Reminders") { onOpen(InboxPanel.Reminders) }
+                MenuAction("On-device models") { onOpen(InboxPanel.Models) }
+            }
+        },
+        confirmButton = { ActionLabel("Close", onDismiss) },
+    )
+}
+
+@Composable
+private fun MenuAction(text: String, onClick: () -> Unit) {
+    Box(
+        Modifier.fillMaxWidth().heightIn(min = 48.dp).pressAction(onClick = onClick),
+        contentAlignment = Alignment.CenterStart,
+    ) {
+        Text(text, style = MaterialTheme.typography.bodyLarge)
+    }
+}
+
+@Composable
 private fun FullInbox(tasks: List<Task>, choosingSlot: Int?, today: String, onPromote: (Task) -> Unit, onDelete: (Task) -> Unit, onOpen: (Task) -> Unit) {
     val colors = MaterialTheme.colorScheme
     if (tasks.isEmpty()) {
@@ -401,9 +441,11 @@ private fun FullInbox(tasks: List<Task>, choosingSlot: Int?, today: String, onPr
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         InboxTaskTitle(task, today, Modifier.weight(1f).heightIn(min = 48.dp).pressAction { onOpen(task) })
-                        IconAction(Mark.ArrowUp, "Promote to focus", { onPromote(task) },
-                            Modifier.testTag("promote_task_${task.id}"))
-                        IconAction(Mark.Close, "Remove task", { onDelete(task) }, Modifier.testTag("delete_backlog_task_${task.id}"))
+                        ActionLabel(
+                            "Plan", { onPromote(task) },
+                            Modifier.heightIn(min = 48.dp).testTag("promote_task_${task.id}")
+                                .semantics { contentDescription = "Plan ${task.title}" },
+                        )
                     }
                 }
             }

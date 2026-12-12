@@ -70,7 +70,7 @@ class FullBoardTest {
             ui.onNodeWithTag("focus_slot_1").performClick()
             ui.onNodeWithText("Ask at reception").assertIsDisplayed()
             ui.onNodeWithText("Due 2032-02-29").assertIsDisplayed()
-            ui.onNodeWithText("Done").performClick()
+            ui.onNodeWithText("Close").performClick()
             val promoted = incoming.copy(isFocus = true, focusSlot = 1, targetDate = day)
             val displaced = open.copy(isFocus = false, focusSlot = null, targetDate = null)
             assertEquals(listOf(displaced, finished, third, promoted), storedTasks())
@@ -88,6 +88,7 @@ class FullBoardTest {
 
             ui.onNodeWithText("INBOX · 0").performClick()
             ui.onNodeWithText("Inbox is clear").assertIsDisplayed()
+            ui.onNodeWithText("Menu").performClick()
             ui.onNodeWithText("History").performClick()
             waitForText("1 priority done")
             ui.onNodeWithText("1 active day").assertIsDisplayed()

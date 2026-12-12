@@ -27,12 +27,16 @@ import java.io.Serializable
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
-internal enum class StepMode { Start, Breakdown, Manual }
+internal enum class StepMode { Start, Manual }
 
 private const val CHECKED = "✓ "
+private val whitespace = Regex("\\s+")
+
+private fun String.stepKey() = trim().removePrefix(CHECKED).trim().trimEnd('.', '!', '?')
+    .replace(whitespace, " ").lowercase()
 
 private enum class StepError(val message: String) {
-    TooLong("That text is too long. Paste a shorter step."),
+    TooLong("The list is too long. Shorten or remove a step."),
     SaveFailed("Couldn’t save. Your draft is here. Try again."),
 }
 
@@ -47,10 +51,23 @@ internal fun StepEditor(
     initial: List<String>,
     mode: StepMode,
     onDismiss: () -> Unit,
+    existing: List<String> = emptyList(),
     onSave: suspend (List<String>) -> Boolean,
 ) {
+    // Help me start only appends. Manual editing owns the full list, including any repeated titles.
+    val retained = if (mode == StepMode.Start) existing else emptyList()
+    val retainedLength = remember(retained) { retained.sumOf { it.length } }
+    val savedKeys = remember(retained) { retained.mapTo(mutableSetOf()) { it.stepKey() } }
+    val choices = remember(initial, mode, savedKeys) {
+        if (mode == StepMode.Manual) initial else initial
+            .map { it.trim().removePrefix(CHECKED).trim() }
+            .filter { it.isNotBlank() && it.stepKey() !in savedKeys }
+            .distinctBy { it.stepKey() }
+    }
+    var expanded by rememberSaveable(taskTitle, mode) { mutableStateOf(false) }
     var steps by rememberSaveable(taskTitle, mode) {
-        mutableStateOf(initial.ifEmpty { listOf("") }.mapIndexed { index, text ->
+        val visible = if (mode == StepMode.Start) choices.take(1) else choices
+        mutableStateOf(visible.ifEmpty { listOf("") }.mapIndexed { index, text ->
             DraftStep(index, text.removePrefix(CHECKED), text.startsWith(CHECKED))
         })
     }
@@ -58,16 +75,27 @@ internal fun StepEditor(
     var saving by remember { mutableStateOf(false) }
     var error by rememberSaveable { mutableStateOf<StepError?>(null) }
     val scope = rememberCoroutineScope()
+    val draftKeys = if (mode == StepMode.Start) steps.filter { it.text.isNotBlank() }.map { it.text.stepKey() } else emptyList()
+    val duplicate = draftKeys.any { it in savedKeys } || draftKeys.size != draftKeys.distinct().size
+    val remaining = if (mode == StepMode.Start && !expanded) {
+        choices.drop(1).filterNot { it.stepKey() in draftKeys }
+    } else emptyList()
     val clearing = mode == StepMode.Manual && initial.isNotEmpty() && steps.isEmpty()
-    val ready = clearing || (steps.isNotEmpty() && steps.all { it.text.isNotBlank() } && error != StepError.TooLong)
-    val title = when (mode) {
-        StepMode.Start -> "Suggested first step"
-        StepMode.Breakdown -> "Review steps"
-        StepMode.Manual -> "Edit steps"
+    // The full list becomes part of the task snapshot on the next edit. Count
+    // both previously saved text and suggestions revealed without typing.
+    val totalLength = retainedLength + steps.sumOf { it.text.length + if (it.done) CHECKED.length else 0 }
+    val tooLong = totalLength > MAX_DRAFT_CHARS || error == StepError.TooLong
+    val ready = clearing || (steps.isNotEmpty() && steps.all { it.text.isNotBlank() } && !duplicate && !tooLong)
+    val title = when {
+        mode == StepMode.Manual -> "Edit steps"
+        choices.isEmpty() -> "Add a step"
+        expanded || steps.size > 1 -> "Review steps"
+        retained.isNotEmpty() -> "Suggested next step"
+        else -> "Suggested first step"
     }
     fun submit() {
         if (saving || !ready) return
-        val approved = steps.map { it.encoded() }
+        val approved = retained + steps.map { it.encoded() }
         saving = true
         error = null
         scope.launch {
@@ -103,6 +131,11 @@ internal fun StepEditor(
                     Text(title, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
                     Text(taskTitle, style = MaterialTheme.typography.bodyLarge, color = colors.secondary,
                         maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    if (mode == StepMode.Start && choices.isEmpty()) {
+                        Text("No new suggestions. You can write your own step.", style = MaterialTheme.typography.bodyMedium)
+                    } else if (retained.isNotEmpty()) {
+                        Text("Your saved steps will stay in place.", style = MaterialTheme.typography.bodyMedium)
+                    }
                     steps.forEachIndexed { index, step ->
                         key(step.id) {
                             val requester = remember { FocusRequester() }
@@ -112,8 +145,8 @@ internal fun StepEditor(
                                 value = step.text,
                                 enabled = !saving,
                                 onValueChange = { value ->
-                                    val size = steps.sumOf { it.text.length } - step.text.length + value.length
-                                    if (size > MAX_DRAFT_CHARS) {
+                                    val size = totalLength - step.text.length + value.length
+                                    if (size > MAX_DRAFT_CHARS && size > totalLength) {
                                         error = StepError.TooLong
                                     } else {
                                         error = null
@@ -157,23 +190,42 @@ internal fun StepEditor(
                         }
                     }
                     if (clearing) Text("This will remove all steps from the task.", style = MaterialTheme.typography.bodyMedium)
-                    ActionLabel(
-                        "Add step", modifier = Modifier.testTag("step_add"), enabled = !saving,
-                        onClick = {
-                            error = null
-                            val empty = steps.firstOrNull { it.text.isBlank() }
-                            if (empty != null) {
-                                focusId = empty.id
-                            } else {
-                                val step = DraftStep((steps.lastOrNull()?.id ?: -1) + 1, "")
-                                steps = steps + step
-                                focusId = step.id
-                            }
-                        },
-                    )
+                    if (remaining.isNotEmpty()) {
+                        ActionLabel(
+                            "Show more steps", modifier = Modifier.testTag("step_show_more"), enabled = !saving,
+                            onClick = {
+                                if (!expanded) {
+                                    focus.clearFocus()
+                                    val firstId = (steps.lastOrNull()?.id ?: -1) + 1
+                                    steps = steps + remaining.mapIndexed { i, text -> DraftStep(firstId + i, text) }
+                                    expanded = true
+                                }
+                            },
+                        )
+                    } else {
+                        ActionLabel(
+                            "Add step", modifier = Modifier.testTag("step_add"), enabled = !saving,
+                            onClick = {
+                                error = null
+                                val empty = steps.firstOrNull { it.text.isBlank() }
+                                if (empty != null) {
+                                    focusId = empty.id
+                                } else {
+                                    val step = DraftStep((steps.lastOrNull()?.id ?: -1) + 1, "")
+                                    steps = steps + step
+                                    focusId = step.id
+                                }
+                            },
+                        )
+                    }
                 }
-                error?.let {
-                    Text(it.message, Modifier.testTag("step_save_error").semantics { liveRegion = LiveRegionMode.Polite },
+                val issue = when {
+                    tooLong -> StepError.TooLong.message
+                    duplicate -> "This step is already on the list."
+                    else -> error?.message
+                }
+                issue?.let {
+                    Text(it, Modifier.testTag("step_save_error").semantics { liveRegion = LiveRegionMode.Polite },
                         style = MaterialTheme.typography.bodyMedium)
                 }
                 Row(

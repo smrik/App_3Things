@@ -1,10 +1,12 @@
 package com.example
 
 import android.content.Context
+import android.content.Intent
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
+import androidx.test.platform.app.InstrumentationRegistry
 import com.example.data.AppDatabase
 import com.example.data.Task
 import com.example.data.localDay
@@ -29,7 +31,9 @@ class CoachFlowTest {
         isFocus = true, targetDate = localDay(), focusSlot = 2)
     private fun stored() = runBlocking(Dispatchers.IO) { dao.findTask(task.id)!! }
     private fun waitForTag(tag: String) {
-        ui.waitUntil(10000) { ui.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty() }
+        ui.waitUntil(conditionDescription = "Waiting for $tag", timeoutMillis = 10000) {
+            ui.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty()
+        }
     }
     private fun click(label: String) = ui.onNodeWithText(label).performScrollTo().performClick()
 
@@ -45,36 +49,90 @@ class CoachFlowTest {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             waitForTag("focus_slot_2")
             ui.onNodeWithTag("focus_slot_2").performClick()
+            ui.onNodeWithText("More options").assertIsDisplayed()
+            listOf("Add steps", "Add deadline", "Move priority up", "Move to tomorrow", "On-device models", "Break it down")
+                .forEach { ui.onNodeWithText(it).assertDoesNotExist() }
             click("Help me start")
             waitForTag("step_editor")
             ui.onNodeWithTag("step_input_1").assertTextContains("Find the dentist’s phone number or booking page.")
             ui.onNodeWithTag("step_input_2").assertDoesNotExist()
             ui.onNodeWithTag("step_cancel").performClick()
+            waitForTag("task_more")
             assertEquals(task, stored())
-            click("Break it down")
+            ui.onNodeWithText("Help me start").assertIsDisplayed().performClick()
             waitForTag("step_editor")
-            ui.onNodeWithTag("step_input_3").assertExists()
             ui.onNodeWithTag("step_input_1").performTextReplacement("Open the clinic website")
+            click("Show more steps")
+            ui.onNodeWithTag("step_input_3").assertExists()
+            ui.onNodeWithTag("step_input_1").assertTextContains("Open the clinic website")
             assertEquals(task, stored())
             scenario.recreate()
             waitForTag("step_editor")
             ui.onNodeWithTag("step_input_1").assertTextContains("Open the clinic website")
             ui.onNodeWithTag("step_save").performClick()
-            ui.waitUntil(10000) { ui.onAllNodesWithText("Edit steps").fetchSemanticsNodes().isNotEmpty() }
+            waitForTag("task_more")
+            ui.onNodeWithText("Edit steps").assertDoesNotExist()
             assertEquals(3, stored().readSteps()?.size)
             assertEquals(task.notes, stored().notes)
             click("Open the clinic website")
             ui.waitUntil(5000) { stored().readSteps()?.first() == "✓ Open the clinic website" }
             val snapshot = stored()
-            click("Break it down")
+            click("Help me start")
             waitForTag("step_editor")
             ui.onNodeWithTag("step_cancel").performClick()
             assertEquals(snapshot, stored())
+            ui.onNodeWithTag("task_more").performClick()
             click("Edit steps")
             ui.onNodeWithTag("step_input_2").performScrollTo().performTextReplacement("Check Tuesday")
             ui.onNodeWithTag("step_save").performClick()
             ui.waitUntil(5000) { stored().readSteps()?.get(1) == "Check Tuesday" }
             assertEquals("✓ Open the clinic website", stored().readSteps()?.first())
+        }
+    }
+
+    @Test fun inboxActionsStayInTheMenuAndIncomingSharesWaitForTheDialog() {
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            waitForTag("focus_slot_2")
+            ui.onNodeWithText("INBOX · ", substring = true).performClick()
+            waitForTag("inbox_menu")
+            listOf("History", "Reminders", "On-device models").forEach { ui.onNodeWithText(it).assertDoesNotExist() }
+            ui.onNodeWithContentDescription("Switch to dark mode").assertDoesNotExist()
+            ui.onNodeWithText("Menu").performClick()
+            scenario.recreate()
+            ui.onNodeWithText("History").assertIsDisplayed()
+            ui.onNodeWithText("Reminders").assertIsDisplayed()
+            ui.onNodeWithText("On-device models").performClick()
+            ui.onNodeWithText("Offline models").assertIsDisplayed()
+            scenario.onActivity { activity ->
+                val share = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, "Parcel link")
+                InstrumentationRegistry.getInstrumentation().callActivityOnNewIntent(activity, share)
+            }
+            ui.onNodeWithTag("backlog_input_field").assertDoesNotExist()
+            ui.waitUntil(5000) { ui.onAllNodesWithText("IN USE · POTION 2M").fetchSemanticsNodes().isNotEmpty() }
+            ui.onNodeWithText("Close").performClick()
+            waitForTag("backlog_input_field")
+            ui.onNodeWithTag("backlog_input_field").assertTextContains("Parcel link")
+            ui.onNodeWithText("Cancel").performClick()
+            ui.onNodeWithText("Menu").assertIsDisplayed()
+            ui.onNodeWithText("History").assertDoesNotExist()
+        }
+    }
+
+    @Test fun deleteIsAvailableInsideInboxDetailsAndCanBeUndone() {
+        ActivityScenario.launch(MainActivity::class.java).use {
+            waitForTag("focus_slot_2")
+            ui.onNodeWithText("INBOX · ", substring = true).performClick()
+            waitForTag("promote_task_20")
+            ui.onNodeWithTag("delete_backlog_task_20").assertDoesNotExist()
+            ui.onNodeWithText("Collect a parcel").performClick()
+            ui.onNodeWithText("Delete task").assertIsDisplayed().performClick()
+            waitForTag("empty_backlog_state")
+            ui.waitUntil(5000) { ui.onAllNodesWithText("Undo").fetchSemanticsNodes().isNotEmpty() }
+            ui.onNodeWithText("Undo").performClick()
+            waitForTag("promote_task_20")
+            ui.onNodeWithText("Collect a parcel").assertIsDisplayed()
+            ui.onNodeWithText("Delete task").assertDoesNotExist()
+            assertEquals(task, stored())
         }
     }
 
@@ -98,6 +156,7 @@ class CoachFlowTest {
         ActivityScenario.launch(MainActivity::class.java).use {
             waitForTag("focus_slot_2")
             ui.onNodeWithTag("focus_slot_2").performClick()
+            ui.onNodeWithTag("task_more").performClick()
             click("Add steps")
             ui.onNodeWithTag("step_input_1").performTextReplacement("Keep this draft")
             assertTrue(runBlocking(Dispatchers.IO) { dao.moveToInbox(task) })

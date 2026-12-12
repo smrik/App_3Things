@@ -37,6 +37,10 @@ One place to capture work removes a sorting decision. A missed day should leave 
 
 **12 December · Android implementation.** Keep three slots visible and count only chosen work. The [Today design record](../../design/DESIGN.md#android-today-decision-log) covers the empty label and progress ticks. The [offline data rules](../project/architecture.md#offline-changes-first) preserve deadlines across moves and capture the local completion date. History and optional reminders are available through Inbox, keeping the focus on Today’s three choices.
 
+**12 December · Development build and pilot.** A person may need help resuming a task even after writing steps. Keep **Help me start** available on unfinished priorities. The earlier design asked people to choose how much help they wanted before seeing an example. Show one action first and let **Show more steps** reveal the rest in the same draft. Keep edits and checkmarks intact. **Cancel** discards the draft.
+
+Keep the saved task visible and group manual edits, deadlines and moves under **More options**. Leave **Clear completed** visible on finished priorities. Collect History, Reminders and On-device models in **Inbox → Menu** so the list, capture and planning controls have room. Keep the theme switch on Today. Moving **Delete task** into Inbox task details reduces the chance of tapping it while choosing work. Keep swipe and **Undo**. During the [owner trial](../project/private-pilot.md), watch for missed controls or lost edits before widening the pilot.
+
 ## Sync and data control
 
 A person may already have work on both devices. A blind overwrite could erase a more urgent update.

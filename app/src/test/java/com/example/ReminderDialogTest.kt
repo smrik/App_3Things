@@ -7,7 +7,6 @@ import android.content.DialogInterface
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
-import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -33,7 +32,8 @@ class ReminderDialogTest {
         shadowOf(app).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
         ActivityScenario.launch(MainActivity::class.java).use { activity ->
             ui.onNodeWithText("INBOX · ", substring = true).performClick()
-            ui.onNodeWithContentDescription("Reminders").performClick()
+            ui.onNodeWithText("Menu").performClick()
+            ui.onNodeWithText("Reminders").performClick()
             ui.onNodeWithTag("reminder_time").performClick()
             ui.waitForIdle()
             activity.onActivity {
@@ -44,7 +44,8 @@ class ReminderDialogTest {
             ui.onNodeWithText("Turn on").performClick()
             waitForDismissal()
             assertEquals(14 * 60 + 35, Reminders.time(app))
-            ui.onNodeWithContentDescription("Reminders").performClick()
+            ui.onNodeWithText("Menu").performClick()
+            ui.onNodeWithText("Reminders").performClick()
             ui.onNodeWithText("Turn off").assertIsDisplayed().performClick()
             waitForDismissal()
             assertNull(Reminders.time(app))

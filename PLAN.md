@@ -46,7 +46,8 @@ Run an in-place upgrade from v1.0.12 on a test phone before releasing the offlin
 **Local implementation ready for device testing.** The app includes Potion 2M, optional Potion 8M, editable first steps and breakdowns, and an Inbox plan for approval. See [measurements and remaining checks](docs/project/offline-models.md). The private pilot has not started.
 
 - [Test the model and runtime](docs/project/architecture.md#on-device-ai) against the full APK size target, redistribution terms and device limits. Record quality on realistic sample tasks.
-- On a fresh offline install, request one first step, edit a breakdown and decline a proposed plan. Verify that nothing changes without approval.
+- On a fresh offline install, try **Help me start** with and without saved steps. Edit the first idea and tap **Show more steps**. Confirm that the editor keeps the edit and the same task. Cancel the draft and decline a proposed plan. Verify that nothing changes without approval.
+- Check that **More options** exposes manual step editing, deadlines and moves. Find **Clear completed** on a finished priority. From **Inbox → Menu**, reach History, Reminders and On-device models. Test **Undo** after both **Delete task** and a left swipe.
 - Test optional model download, interruption, switch, removal and upgrade. Keep the starter usable. No silent cloud fallback.
 - Run the [owner trial](docs/project/private-pilot.md), then invite 5–10 people. Collect examples of confusing steps before widening access.
 

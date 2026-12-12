@@ -21,10 +21,13 @@ class StepEditorTest {
     private val saved = mutableListOf<List<String>>()
     private var dismissals = 0
 
-    private fun open(mode: StepMode, initial: List<String>, result: suspend () -> Boolean = { true }) {
+    private fun open(
+        mode: StepMode, initial: List<String>, existing: List<String> = emptyList(),
+        result: suspend () -> Boolean = { true },
+    ) {
         ui.setContent {
             MyApplicationTheme {
-                StepEditor("Send the report", initial, mode, { dismissals++ }) {
+                StepEditor("Send the report", initial, mode, { dismissals++ }, existing) {
                     saved.add(it)
                     result()
                 }
@@ -44,8 +47,23 @@ class StepEditorTest {
         }
     }
 
+    @Test fun acceptingJustOneStepLeavesHiddenSuggestionsOutOfTheTask() {
+        open(StepMode.Start, listOf("Read the brief", "Write the report", "Send it"))
+        ui.onNodeWithText("Suggested first step").assertIsDisplayed()
+        ui.onNodeWithTag("step_input_2").assertDoesNotExist()
+        ui.onNodeWithTag("step_show_more").assertExists()
+        ui.onNodeWithTag("step_add").assertDoesNotExist()
+        ui.onNodeWithTag("step_save").performClick()
+        ui.runOnIdle { assertEquals(listOf(listOf("Read the brief")), saved) }
+    }
+
     @Test fun reviewThreeSuggestionsEditRemoveAndAddOnASmallPhone() {
-        open(StepMode.Breakdown, listOf("Read the brief", "Write the report", "Send it"))
+        open(StepMode.Start, listOf("Read the brief", "Write the report", "Send it"))
+        ui.onNodeWithTag("step_input_1").performTextReplacement("Open the brief")
+        ui.onNodeWithTag("step_show_more").performScrollTo().performClick()
+        ui.onNodeWithText("Review steps").assertExists()
+        ui.onNodeWithTag("step_show_more").assertDoesNotExist()
+        ui.onNodeWithTag("step_input_1").assertTextContains("Open the brief")
         ui.onNodeWithTag("step_input_2").performScrollTo().performTextReplacement("Check figures")
         ui.onNodeWithTag("step_remove_3").performScrollTo().performClick()
         ui.onNodeWithTag("step_add").performScrollTo().performClick()
@@ -54,9 +72,72 @@ class StepEditorTest {
         ui.runOnIdle { assertTrue(saved.isEmpty()) }
         ui.onNodeWithTag("step_save").assertIsDisplayed().performClick()
         ui.runOnIdle {
-            assertEquals(listOf(listOf("Read the brief", "Check figures", "Email Sam")), saved)
+            assertEquals(listOf(listOf("Open the brief", "Check figures", "Email Sam")), saved)
             assertEquals(1, dismissals)
         }
+    }
+
+    @Test fun expandingAfterEditsSkipsDuplicatesAndRestoresTheDraftWithSavedStepsIntact() {
+        val restoration = StateRestorationTester(ui)
+        val existing = listOf("✓ Read brief", "Open report")
+        val choices = listOf("Read  brief.", "OPEN REPORT", "Add figures", "Check figures", "Send it", "Send it.")
+        restoration.setContent {
+            MyApplicationTheme {
+                StepEditor("Send the report", choices, StepMode.Start, { dismissals++ }, existing) {
+                    saved.add(it)
+                    true
+                }
+            }
+        }
+        ui.onNodeWithTag("step_input_1").assertTextContains("Add figures").performTextReplacement("Check figures")
+        ui.onNodeWithTag("step_input_2").assertDoesNotExist()
+        ui.onNodeWithTag("step_show_more").performScrollTo().performClick()
+        ui.onNodeWithTag("step_input_2").assertTextContains("Send it")
+        ui.onNodeWithTag("step_input_3").assertDoesNotExist()
+        restoration.emulateSavedInstanceStateRestore()
+        ui.onNodeWithText("Review steps").assertExists()
+        ui.onNodeWithTag("step_show_more").assertDoesNotExist()
+        ui.runOnIdle { assertTrue(saved.isEmpty()) }
+        ui.onNodeWithTag("step_save").performClick()
+        ui.runOnIdle { assertEquals(listOf(existing + listOf("Check figures", "Send it")), saved) }
+    }
+
+    @Test fun noFreshSuggestionOffersManualEntryWithoutDuplicatingOrClearingSavedWork() {
+        val existing = listOf("✓ Read brief", "Open report")
+        open(StepMode.Start, listOf("Read brief.", "Open report", " "), existing)
+        ui.onNodeWithText("No new suggestions. You can write your own step.").assertExists()
+        ui.onNodeWithTag("step_show_more").assertDoesNotExist()
+        ui.onNodeWithTag("step_save").assertIsNotEnabled()
+        ui.onNodeWithTag("step_input_1").performTextReplacement("Read brief")
+        ui.onNodeWithTag("step_save").assertIsNotEnabled()
+        ui.onNodeWithTag("step_input_1").performTextReplacement("Write summary")
+        ui.onNodeWithTag("step_save").performClick()
+        ui.runOnIdle { assertEquals(listOf(existing + "Write summary"), saved) }
+    }
+
+    @Test fun existingStepsCountTowardsTheLimitWhenMoreSuggestionsAreRevealed() {
+        val existing = listOf("x".repeat(MAX_DRAFT_CHARS - 6))
+        open(StepMode.Start, listOf("Open", "Write"), existing)
+        ui.onNodeWithTag("step_save").assertIsEnabled()
+        ui.onNodeWithTag("step_show_more").performScrollTo().performClick()
+        ui.onNodeWithTag("step_save").assertIsNotEnabled()
+        ui.onNodeWithTag("step_save_error").assertIsDisplayed()
+        ui.onNodeWithTag("step_input_2").performScrollTo().performTextReplacement("Edit")
+        ui.onNodeWithTag("step_save").assertIsNotEnabled()
+        ui.onNodeWithTag("step_input_2").performTextReplacement("Go")
+        ui.onNodeWithTag("step_save").assertIsEnabled().performClick()
+        ui.runOnIdle { assertEquals(listOf(existing + listOf("Open", "Go")), saved) }
+    }
+
+    @Test fun anOversizedFirstSuggestionCannotBeSavedOrExtended() {
+        val existing = listOf("x".repeat(MAX_DRAFT_CHARS - 4))
+        open(StepMode.Start, listOf("Write"), existing)
+        ui.onNodeWithTag("step_save").assertIsNotEnabled()
+        ui.onNodeWithTag("step_input_1").performTextReplacement("Longer")
+        ui.onNodeWithTag("step_input_1").assertTextContains("Write")
+        ui.onNodeWithTag("step_input_1").performTextReplacement("Edit")
+        ui.onNodeWithTag("step_save").assertIsEnabled().performClick()
+        ui.runOnIdle { assertEquals(listOf(existing + "Edit"), saved) }
     }
 
     @Test fun invalidSuggestionsCannotClearExistingWork() {

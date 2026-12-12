@@ -22,18 +22,22 @@
 | --- | --- |
 | Paste several lines | Review the titles, skip blanks, edit or cancel before saving. A repeated submission must not duplicate the batch. |
 | Android Share → 3 Things | Show an editable title with the original text or link attached. Save once to Inbox. Cancel saves nothing. |
-| History | Search completions grouped by local date. Show a weekly summary and activity over the last seven days. |
-| Optional reminder | Choose the time, snooze or turn it off. A denied permission leaves all planning actions available. |
+| Inbox task → Plan | Fill the first open slot on the selected day. If all three slots are full, ask which priority to replace. |
+| Inbox task → Delete task | Open the title to delete from details, or swipe the row left. Offer **Undo** for either action. |
+| Inbox → Menu → History | Search completions grouped by local date. Show a weekly summary and activity over the last seven days. |
+| Inbox → Menu → Reminders | Choose the time, snooze or turn it off. A denied permission leaves all planning actions available. |
 
 One completed priority makes a day active. Finishing three on the same day still counts as one active day. A quiet day simply moves through the seven-day window. Keep this feedback in History. There is no streak to lose.
 
 ## Help with starting
 
-Offer small actions where the person is already working. Keep the planner free of a chat panel.
+The development build and pilot keep Today’s three zones unchanged. Tapping a priority shows its saved details. An unfinished priority offers **Help me start** even when it already has steps. A completed priority shows **Clear completed**.
 
-- **Help me start** gives one concrete action. For “Book a dentist appointment”, try “Find the dentist’s phone number.”
-- **Break it down** drafts short, editable steps under the task. The person chooses what to keep.
-- **Help me choose** suggests up to three tasks on request. Only the person can approve the day’s plan.
+- **Help me start** opens a draft with one new suggestion. For “Book a dentist appointment”, try “Find the dentist’s phone number.” Skip saved steps and let the person write their own when there are no new ideas.
+- **Show more steps** reveals the remaining suggestions for the same priority in that editor. Preserve edits and checkmarks. Save only on approval. Cancel leaves the task unchanged.
+- **More options** holds **Add steps** or **Edit steps**, deadline controls and actions to move or reorder a priority.
+
+Keep the task list, **+** and **Help me choose** directly in the single Inbox. **Help me choose** suggests up to three tasks for open slots. Only the person can approve the plan. **Menu** opens one dialog with **History**, **Reminders** and **On-device models**. Keep the theme switch on Today only.
 
 The development build includes a free [English title matcher](offline-models.md) and editable suggestions. It works offline without signing in. People can download a larger model and switch back to the starter at any time. Help me choose follows a visible ordering rule based on deadlines and task age.
 

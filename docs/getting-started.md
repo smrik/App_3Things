@@ -32,13 +32,13 @@ The board opens on Today. Debug and signed builds use the same package ID with d
 
 ## Build the owner trial
 
-After Android setup, use the local debug key to package the isolated trial.
+After Android setup, package **3 Things Pilot 1.1** with the same local test key as the first pilot.
 
 ```sh
-./gradlew :app:assemblePilot
+./gradlew :app:assemblePilot -PreleaseVersionCode=2 -PreleaseVersionName=1.1
 ```
 
-The result is `app/build/outputs/apk/pilot/app-pilot.apk`. Check the label **3 Things Pilot** and app ID `com.aistudio.threethings.bkhvmz.pilot`. The pilot has separate storage, disables Android cloud backup and works alongside the signed app. Keep the same local test key to update an existing pilot install. Use [the owner trial](project/private-pilot.md) to check the workflow. Only the release build goes through Obtainium.
+The result is `app/build/outputs/apk/pilot/app-pilot.apk`. Check the label **3 Things Pilot** and app ID `com.aistudio.threethings.bkhvmz.pilot`. The pilot has separate storage, disables Android cloud backup and works alongside the signed app. Android checks the key and version code when updating an existing pilot install. Use [the owner trial](project/private-pilot.md) to check the workflow. Only the release build goes through Obtainium.
 
 ## Review the board
 
