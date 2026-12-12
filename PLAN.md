@@ -1,28 +1,70 @@
-# 3 Things development plan
+# 3 Things roadmap
 
-The first milestone is a daily board that works offline and makes it easy to choose three tasks. Each row is a separately testable change. Keep the existing Android project layout and the Obtainium release workflow.
+**Build now** · [Recover missed days](#next-change) · [Product specification](docs/project/product.md) · [Architecture](docs/project/architecture.md) · [Docs hub](docs/index.md)
 
-| Order | Task | Acceptance check |
-| --- | --- | --- |
-| 1 | Simplify the board. Give task titles visual priority, use one selection accent, and remove redundant labels. | Add a priority, complete it, and switch dates. Review empty and populated boards at phone width, large text, and in dark mode. |
-| 2 | Debug task state. Trace archive, undo, reorder, rollover, widget and notification updates. | Clearing a completed priority frees its slot and preserves history. The inbox contains actionable tasks. Two quick moves cannot assign the same slot twice. The widget shows today even while browsing another date. |
-| 3 | Refine motion. Give completion a brief check animation and make the transition between inbox and priority legible. | Try rapid taps, undo, and disabled system animations. Each action leaves a clear final state. |
-| 4 | Improve capture and imports. Start with pasted lines and Android text sharing. Let the user review and edit titles before adding them to the inbox. | Blank lines, repeated shares, cancellation and multiline input have predictable results. Importing preserves the three chosen priorities. |
-| 5 | Add optional nudges. Let the user choose a reminder time, snooze it, or turn it off. | Test permission denial, time-zone changes and clearing the last open task. The reminder opens the relevant day. |
-| 6 | Establish opt-in sync. Keep Room usable offline, add a tested Room migration, stable external task IDs and revision checks, and scope server records to their owner. | A phone edit and a remote edit converge after reconnect. A stale write reports a conflict. Disconnecting stops remote access. |
-| 7 | Prove one remote MCP workflow. Expose list, create and edit over authenticated HTTPS. Default new tasks to the inbox. Keep service credentials on the server. | Connect one ChatGPT account, create a task, see it on the phone, then edit it from both ends. Retrying a create produces one task. Verify isolation between two accounts and revoked access. |
-| 8 | Qualify additional clients. Check Claude and the specific Gemini client separately. Record the supported setup, authentication and limitations for each. | Repeat the same create/edit round trip in each supported client before advertising it. Treat the existing in-app Gemini breakdown as a separate feature. |
-| 9 | Prepare a Google Play internal test. Verify app identity, signing compatibility with Obtainium, version codes, current target API requirements, privacy disclosures, data deletion and the signed app bundle. | Install from the internal track, upgrade with existing tasks, exercise sync and offline use, and verify the Obtainium release still updates. Public rollout is a later decision. |
+Work in small changes with a visible result and a test. The phases give the intended order. A checked release needs its own [verification](docs/project/workflow.md#ship).
 
 ## First pass
 
-The board now uses one priority accent, shows the day number in the date selector and puts secondary task actions in a menu. The archive regression test exercises adding, completing and clearing a priority through the Android UI. The inbox query excludes archived tasks, including completed records created by earlier versions.
+[Android v1.0.12](https://github.com/smrik/App_3Things/releases/tag/v1.0.12) has a working offline board. One card holds three rows. The selected day has a solid fill and today has an inset outline. The [archive test](app/src/test/java/com/example/ArchivePriorityTest.kt) covers completing and clearing a priority. The December 11 review covered both themes at 320 dp and 393 dp. See the [Today decision log](design/DESIGN.md#android-today-decision-log).
 
-The December 11 phone review covered the three-zone board at 320 dp and 393 dp in both themes. The next layout check covers long titles and expanded subtasks at large font sizes. [Today decision log](design/DESIGN.md#android-today-decision-log)
+The separate MCP prototype proves a task workflow against its own database. Shared phone tasks, public assistant access and bundled AI remain planned work.
+
+## Next change
+
+**Return unfinished priorities from all missed days to the one Inbox.** Replace the manual yesterday prompt. Keep Room v3 for this change. See [the data rules](docs/project/architecture.md#offline-changes-first).
+
+1. Add a failing test with two missed days, an existing Inbox task, a completed priority, one task for today and one for tomorrow.
+2. Recover each missed open task in one transaction at startup, resume or a local day change. Clear the schedule only. Keep the same IDs, notes, subtasks and creation times.
+3. Reopen twice on the same day and browse other dates. Confirm each recovered task appears once, past completions remain visible and today and tomorrow are unchanged.
+4. Cross midnight. The previous day’s unfinished priority now returns to Inbox once. Tomorrow’s task stays assigned to its date, which is now today.
+5. Test time-zone changes and date keys from different locales. Verify no review prompt or automatic assignment to today. Run the [Android checks](docs/getting-started.md#android).
+
+## Phase 1 — Offline Android
+
+| Change | Acceptance check |
+| --- | --- |
+| Protect the board after recovery | Complete, clear, undo, reorder and replace priorities. Two rapid moves cannot claim the same slot. A fourth task stays in Inbox once. The widget and notification show today while the person browses another day. |
+| Count the chosen work | Complete one of one and two of two. Keep all three slots. Review the empty and cleared states before changing the counter. Check long titles, expanded subtasks, large text, both themes, rapid taps and disabled animations. |
+| Preserve data across upgrades | Capture v3 and test a migration with real-shaped sample rows before changing the schema. Move a planned day while keeping the deadline. Recover a missed task without losing its deadline. |
+| Capture from anywhere | Quick add, paste and Android Share show editable titles and preserve the original link or text. Check blank lines, duplicate delivery, cancellation and multiline input. Keep the day’s choices intact. |
+| Find finished work | Search by title, clear a completed slot and verify the dated record remains. Check the weekly summary, late-night completions and the rolling seven days. Three completed priorities on one day count as one active day. |
+| Check optional reminders | If enabled, test snooze, opt-out, denied permission, time-zone changes and clearing the last open task. A reminder opens the relevant day. |
+
+## Phase 2 — Local AI and private pilot
+
+Start measuring model candidates while building the offline features. Include a working starter in the first release with on-device AI.
+
+- [Test the model and runtime](docs/project/architecture.md#on-device-ai) against the full APK size target, redistribution terms and device limits. Record quality on realistic sample tasks.
+- On a fresh offline install, request one first step, edit a breakdown and decline a proposed plan. Verify that nothing changes without approval.
+- Test optional model download, interruption, switch, removal and upgrade. Keep the starter usable. No silent cloud fallback.
+- Run the [pilot](docs/project/product.md#pilot-and-scope) with the owner, then 5–10 people. Collect examples of confusing steps before widening access.
+
+## Phase 3 — Optional sync
+
+Choose a managed EU service after checking the [budget and privacy decisions](docs/decisions/index.md#operation-and-cost). Add Google and email sign-in, stable IDs, revision checks and a local queue. Keep account-free use intact.
+
+**Pass when** a populated phone can join an existing account safely. Edit on two devices while one is offline. Reconnect and verify independent edits merge, conflicting values require a choice and another user sees nothing. Round-trip JSON and CSV. Delete the cloud account and reopen the offline copy without uploading it again.
+
+## Phase 4 — Connect assistants
+
+Use the shared task service and [per-assistant permissions](docs/project/architecture.md#assistant-access). Provide connection controls on phone and web. Start with ChatGPT over authenticated HTTPS. Qualify Claude next, then a specific Gemini client separately from the existing in-app Gemini API.
+
+**Pass per client** when a person can sign in, allow access, add a task and see it once on the phone after a retry. Approve an edit, reject a second edit and test a stale revision. Check private fields, full-day handling, two accounts and revoked access. Document supported versions and limitations before advertising the connection.
+
+## Phase 5 — Calendar and web
+
+- Connect Google Calendar by choice. Suggest work from available time. Create one event per confirmed block. Test denial, retry, time-zone change and disconnect.
+- Build the full web planner around a centered day with a collapsible Inbox. Check keyboard capture, planning, History, connection controls, export and offline recovery against Android.
+- Consider iOS after these flows work consistently.
+
+## Distribution
+
+Keep Android updates small and verify in-place upgrades through Obtainium. A future Google Play internal test must check app identity, signing compatibility, version codes, current target API rules, privacy disclosures, account deletion and the signed app bundle. Test an upgrade with existing tasks, sync and offline use, then verify the Obtainium update path. Decide on a public Play rollout separately.
 
 ## Development environment
 
-From the cloud checkout, activate the installed Android tools and run the same host checks used by CI.
+In the prepared cloud checkout, activate the installed Android tools and run the host checks used by CI.
 
 ```bash
 cd /workspace/App_3Things
@@ -30,4 +72,4 @@ source /workspace/android-dev/activate.sh
 ./gradlew :app:verifyRoborazziDebug :app:assembleDebug
 ```
 
-Android device checks run in the repository's [build workflow](.github/workflows/build.yml).
+For a fresh clone, follow [Install and run](docs/getting-started.md). Android device checks run in the [build workflow](.github/workflows/build.yml).

@@ -1,14 +1,16 @@
 # 3 Things
 
-[Development plan and cloud build commands](PLAN.md)
+Choose up to three priorities for a day. Start with one. The Android planner works offline without an account.
+
+[Project docs](docs/index.md) · [Install and run](docs/getting-started.md) · [Roadmap](PLAN.md) · [Design](design/DESIGN.md#android-today-decision-log)
 
 ## Install or update with Obtainium
 
 Install [Obtainium](https://github.com/ImranR98/Obtainium/releases), choose **Add app**, and enter
 `https://github.com/smrik/App_3Things`. The repository is public and does not require a GitHub token.
-Once the first signed [GitHub release](https://github.com/smrik/App_3Things/releases) appears, install
-the APK through Obtainium. Later releases update in place when the package and signing certificate
-match. Keep the existing app installed to preserve its local data.
+Install the signed APK from the [latest release](https://github.com/smrik/App_3Things/releases/latest)
+through Obtainium. Keep the existing app installed to preserve its local data. In-place updates
+require the same package and signing certificate.
 
 ## Configure release signing
 
@@ -16,7 +18,7 @@ If 3 Things is already installed on your phone, use the keystore that signed tha
 certificate with `apksigner verify --print-certs existing.apk` before publishing. If no installations
 need in-place updates, create and securely back up a dedicated release keystore for 3 Things.
 
-In **Settings → Secrets and variables → Actions**, add the following repository secrets:
+In **Settings → Secrets and variables → Actions**, add these repository secrets.
 
 | Name | Value |
 | --- | --- |
@@ -31,11 +33,9 @@ updates. If you have the keystore, get the digest with `keytool -list -v -keysto
 Save the certificate fingerprint separately from the private keystore. Keep the signing key and
 passwords out of commits, release assets, and chat.
 
-After merging the workflow and configuring signing, run **Actions → Build → Run workflow → main**
-for the first release. Later pushes to `main` run the same workflow. It runs host and device tests,
-signs the non-debuggable APK in a separate job, and publishes the APK and `SHA256SUMS`. Android
-version codes use the first-parent commit count plus one. Keep `main` history forward-only and keep
-the package ID and release certificate stable across releases.
+A push to `main` or a manual Build run on `main` can publish the signed APK and `SHA256SUMS`
+after host and device tests. The version code is the first-parent commit count plus one. Keep
+`main` history forward-only and follow the [release checks](docs/project/workflow.md#ship).
 
 ## Visual design
 

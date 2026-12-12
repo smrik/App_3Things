@@ -1,0 +1,76 @@
+# Technical architecture
+
+The phone and the MCP prototype have separate stores. The proposed service gives the phone, web and approved assistants a shared set of tasks only after the person enables sync.
+
+## What runs today
+
+| Component | Current behavior | Implementation |
+| --- | --- | --- |
+| Android v1.0.12 | Compose displays one selected day. The view model observes Room through the repository. | [MainScreen](../../app/src/main/java/com/example/ui/MainScreen.kt) → [TaskViewModel](../../app/src/main/java/com/example/ui/TaskViewModel.kt) → [TaskRepository](../../app/src/main/java/com/example/data/TaskRepository.kt) → [TaskDao](../../app/src/main/java/com/example/data/TaskDao.kt) |
+| Storage | Room v3 uses integer IDs. A task stores title, notes, JSON subtasks, creation and completion times, focus state, slot and planned date. There is no separate deadline. | [Task](../../app/src/main/java/com/example/data/Task.kt) · [AppDatabase](../../app/src/main/java/com/example/data/AppDatabase.kt) |
+| Today | The counter uses `X / 3`. Inbox offers a manual action for yesterday’s unfinished work. It fills free slots today before sending surplus to Inbox. The widget and notification receive the selected day’s tasks. | [Priority rows](../../app/src/main/java/com/example/ui/Priorities.kt) · [Notifications](../../app/src/main/java/com/example/AppNotifier.kt) |
+| Breakdown | With an API key, the existing Gemini client sends the title and notes to Google. A missing key or request failure can return an empty array. Android system backup is enabled separately. | [Gemini client](../../app/src/main/java/com/example/data/GeminiApi.kt) · [Manifest](../../app/src/main/AndroidManifest.xml) |
+| Separate MCP prototype | Python serves desktop clients over stdio or remote clients over Streamable HTTP. SQLite stores tasks per owner. Desktop and hosted profiles are separate. | In a prototype checkout see `connector/three_things/` and `connector/tests/`. |
+
+## Offline changes first
+
+**Recover missed days on Room v3.** Use the device’s current local date, independent of the selected date. Run recovery at startup, on resume and when the local date or time zone changes. Use a single database transaction. Select only open, focused tasks with a valid planned day before today. Set `isFocus = false` and clear `focusSlot` and `targetDate`. Keep the same rows and all other data. A second run sees no eligible rows.
+
+Existing date keys can depend on the device locale. Check legacy values before using a string comparison. Store future date keys in a consistent Gregorian `YYYY-MM-DD` form. Leave ambiguous values untouched for review. Test non-Latin digits, midnight and a change of time zone. Browsing Thursday on Wednesday must never trigger Thursday’s recovery.
+
+**Protect existing installations.** Room currently allows a destructive fallback and has schema export disabled. Capture the v3 schema, replace the fallback with explicit migrations and test a populated v3 database before shipping a schema change. Verify IDs, notes, subtask states, assignments and completion times after upgrade. Keep the package ID and signing certificate stable.
+
+| Proposed data | Invariant |
+| --- | --- |
+| Task | Keep the local key. Assign a stable external ID once, including for existing rows. Keep an optional deadline separate from the planned day. |
+| Priority assignment | One task occupies at most one slot. A person has at most one occupant per day and slot, in the range 1–3. Check and write together, including swaps and replacements. |
+| Completion | Retain the completion time and local day when the slot clears. Preserve whether it was a priority. Undo must correct the related history and weekly count. |
+| Pending change | Commit the local edit and its retry ID together for a synced account. A retry of that change must produce the same result. |
+
+## On-device AI
+
+The first build with on-device AI should contain a small model and a compatible runtime. Target **under 200 MB for the whole initial APK**. No model or runtime has been selected. Test the smallest useful candidate before committing to a distribution format.
+
+1. Check redistribution rights for the weights and runtime. Measure the signed APK, installed size, peak memory, response time and battery impact on real phones. Record Android version, device and languages tested.
+2. Start a fresh install in airplane mode. Ask for one first action and a short breakdown. Check relevance, invented details and whether a person can start immediately. A failure must preserve existing steps and leave manual editing available.
+3. Show optional models with download size, required space and compatibility. Download only on request. Stage the file, verify its integrity against trusted metadata, then activate it. Test interruption, low storage and a failed integrity check.
+4. Keep a working model during upgrades. Preserve the chosen model across app updates when compatible. Removing the active download returns to the bundled starter. Allow personalization only after opt-in.
+
+Keep inference behind a local interface that returns suggestions for review. An unavailable model must never send a task to a remote provider automatically. If the size and quality targets conflict, bring measurements to the [decision log](../decisions/index.md#local-ai) before changing the promise.
+
+## Proposed sync path
+
+```mermaid
+flowchart TD
+    Phone["Android planner"] <--> Room["Room and pending edits"]
+    Phone --> Model["Local model"]
+    Room <-->|When sync is enabled| Service["Authenticated task service"]
+    Web["Web planner"] <--> Service
+    Assistant["Approved assistant"] <-->|OAuth| MCP["MCP permission checks"]
+    MCP <--> Service
+    Service <--> Store["EU storage per account"]
+```
+
+Use managed EU hosting. Evaluate Supabase against cost, data residency, backup and deletion requirements before selecting a provider. Encrypt traffic and stored data. The service must process authorized task fields, so this design does not provide end-to-end encryption.
+
+- **First connection.** Sign in with Google or a six-digit email code. Preview a merge of local and account data. Match known IDs. Ask about ambiguous duplicates. Two tasks with identical titles may be intentional.
+- **Reconnect.** Send queued operations with their retry IDs and last known revisions. Merge independent field changes. Show both versions of conflicting edits, edits against deletions and same-slot claims. Preserve both tasks until the person resolves the conflict.
+- **Disconnect.** Stop remote writes, revoke access and isolate queued changes by account. Never replay one person’s changes under a different login. On cloud deletion, retain the requested offline copy and prevent automatic re-upload. Test restore from JSON and CSV.
+- **Calendar.** Request only the access needed for availability. Ask separately before event creation. Link a confirmed time block to the task so a retry creates one event. Revocation must leave the task intact.
+
+## Assistant access
+
+The Model Context Protocol (MCP) lets an assistant call task tools. The prototype exposes list, add, edit, move and complete or reopen. Hosted access uses one-time invitations and OAuth with PKCE. Its broad grant includes notes and edits. It has no delete tool, per-action approval or phone sync.
+
+The planned service must identify the owner and assistant from the authorized session on every call. Keep credentials on the server. Enforce access before reading or writing, and filter tool results, errors and logs. Treat task contents as user data.
+
+| Request | Default behavior for a connected assistant |
+| --- | --- |
+| Read tasks | Return titles, dates, priority and completion status. Include only the identifiers and revisions required to operate. |
+| Read notes or subtasks | Require explicit permission for those fields. Apply the same rule to write responses. |
+| Add a task | Accept an explicit request, save once to Inbox and report the result. Retry with the same request ID. |
+| Edit, move, complete, reopen or delete | Show the proposed change. Require approval by default. Check permission and revision again before applying it. |
+| Fill an occupied day | Keep the new task in Inbox and ask what to replace. Cancel preserves the board. |
+| Revoke access | Stop that assistant’s access on phone and web. Reject its next call and token refresh. |
+
+Qualify each client with two test accounts, a revoked connection, a repeated create and an offline phone edit. [Release criteria](../../PLAN.md#phase-4--connect-assistants) · [Docs hub](../index.md)

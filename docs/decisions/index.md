@@ -1,0 +1,120 @@
+# Decision log
+
+**12 December 2026 · Product direction.** These 48 choices describe the intended product. Numbers follow the planning discussion. See [shipped behavior](../project/architecture.md#what-runs-today) and [delivery order](../../PLAN.md) before assuming a feature is available.
+
+## Access and ownership
+
+People should be able to plan in private and connect a service only when it helps. An account requirement would add setup before the first task.
+
+| ID | Choice |
+| --- | --- |
+| 01 | Build for individual users, starting with the owner as the first tester. |
+| 02 | Make offline, account-free use the default. Offer sync separately. |
+| 03 | Offer Google sign-in and a six-digit email code. |
+| 04 | Configure permissions separately for each assistant. |
+| 05 | Let people inspect and revoke connections from the phone and website. |
+| 06 | Verify ChatGPT first, then Claude, then a specific Gemini client. |
+| 07 | Use an OAuth sign-in and Allow flow without asking people to copy keys. |
+| 08 | Default to reading and adding. Changes to existing tasks and deletions require approval by default. Report every write. |
+| 09 | Share basic titles, dates, priority and status. Keep notes and subtasks private until explicitly allowed. |
+| 10 | When all three slots are occupied, keep a new request in Inbox once and ask which slot to replace. |
+
+Revisit client support when a client changes its consent flow or cannot enforce the [access rules](../project/architecture.md#assistant-access).
+
+## A manageable day
+
+One place to capture work removes a sorting decision. A missed day should leave the next day open. Filling today automatically would make a past plan override a new one.
+
+| ID | Choice |
+| --- | --- |
+| 11 | Keep one Inbox across every capture method. |
+| 12 | Keep the planned workday independent of an optional deadline. |
+| 13 | Return unfinished priorities from all past days to Inbox once. Preserve deadlines and leave present and future plans intact. |
+| 14 | Keep completed priorities on their day until cleared or replaced. Preserve history. |
+| 15 | Suggest up to three tasks on request. The person approves the plan. |
+| 16 | Allow one to three chosen priorities. Count completed work against the number chosen. |
+| 17 | Give one small, concrete first action when someone asks for help starting. |
+
+Test the empty state, progress after clearing or replacing a priority, and recovery after a week away. Record the final counter and tick treatment in the [Today design record](../../design/DESIGN.md#android-today-decision-log).
+
+## Sync and data control
+
+A person may already have work on both devices. A blind overwrite could erase a more urgent update.
+
+| ID | Choice |
+| --- | --- |
+| 18 | Merge existing local and cloud data on first connection. Avoid accidental duplicates. |
+| 19 | Keep editing offline and queue changes for reconnect. |
+| 20 | Merge compatible edits automatically. Ask about conflicting changes. |
+| 21 | Encrypt data in transit and at rest. Limit server access by account and permission. Authorized server processing rules out an end-to-end encryption claim. |
+| 22 | Support JSON and CSV import and export. Allow deletion of cloud data and the account while keeping local tasks. |
+
+Revisit the trust model if an integration needs more data. Test a conflict, a lost connection and an account switch before enabling sync for testers.
+
+## Capture and feedback
+
+Capture should take a single line. History should help people notice what they did, including during an uneven week.
+
+| ID | Choice |
+| --- | --- |
+| 23 | Provide a full web planner with the same core capabilities. |
+| 24 | Center the day on desktop and let people collapse the Inbox sidebar. |
+| 25 | Support quick titles, optional notes, pasted lists, keyboard shortcuts and sharing. |
+| 26 | Open an empty Today on first use. Teach actions as needed. |
+| 27 | Organize the app around Today, Inbox and History. |
+| 28 | Use Google Calendar availability for suggestions only after opt-in. |
+| 29 | Let people choose and confirm calendar time blocks. |
+| 30 | Let Android Share open an editable title with original text or link, then save to Inbox. |
+| 31 | Offer a searchable completion log grouped by date and a weekly summary. |
+| 32 | Keep a rolling seven-day activity view in History. Avoid a reset-to-zero streak. |
+| 33 | Count a day once when at least one priority is completed. |
+
+Review with testers if tracking starts to feel like pressure or if calendar access is confusing. The [capture checks](../../PLAN.md#phase-1--offline-android) cover cancellation and duplicate delivery.
+
+## Operation and cost
+
+Keep the offline product useful even if a hosted service becomes unavailable. Start with managed infrastructure to limit operating work during beta.
+
+| ID | Choice |
+| --- | --- |
+| 34 | Prefer a managed EU service. Supabase is a candidate to evaluate. |
+| 35 | Aim for €0 during development and at most €20 per month in beta. Verify pricing before committing to a service. Any spending requires a separate decision. |
+| 36 | Connect existing assistants through MCP. Keep built-in help usable locally. |
+| 37 | Aim to open-source the Android app and connector. Operate hosted services separately. Choose a license and verify third-party rights before granting redistribution rights. |
+| 38 | Offer a free beta. Keep offline use and data export free. Consider paid cloud sync or advanced integrations later. Exclude ads, data sales and manipulative engagement. |
+
+The repository is public. At the baseline commit it has no declared project license. Revisit provider and licensing choices before distributing third-party models or inviting hosted users.
+
+## Local AI
+
+A person should be able to try help on a first launch without a connection. A large mandatory download would delay that first use.
+
+| ID | Choice |
+| --- | --- |
+| 39 | Keep on-device AI free. |
+| 40 | Bundle a small starter in the first release with on-device AI. Offer optional better models with simple download, switch and remove actions. |
+| 41 | Preserve manual planning. Use an external assistant only by explicit choice. |
+| 42 | Make local personalization opt-in. |
+| 43 | Put help beside relevant tasks and choices. Keep a general chat screen out of the planner. |
+| 44 | Target an initial APK under 200 MB including the model and runtime. |
+
+The model, runtime and download sizes are open. Compare [device measurements and quality](../project/architecture.md#on-device-ai) before choosing. If the starter cannot give useful answers within budget, revisit the trade-off openly.
+
+## Rollout
+
+| ID | Choice |
+| --- | --- |
+| 45 | Build Android first, web next and consider iOS later. |
+| 46 | Deliver small, verified Android updates through Obtainium. |
+| 47 | Start with the owner, then invite 5–10 private testers. |
+| 48 | Prioritize offline reliability, capture, history and local AI. Follow with sync, assistant access, calendar and web. |
+
+A small pilot lets us spot lost tasks or confusing recovery before more people depend on the app. Use the [pilot plan](../project/product.md#pilot-and-scope) to review results before expanding.
+
+## Research behind the choices
+
+- [Task management for adults with ADHD](https://arxiv.org/abs/2603.17258) reports 22 interviews and a separate concept study with 20 participants. It informed the focus on returning after missed days and requesting help. Those design choices still need testing.
+- [Trial of SMS reminders](https://doi.org/10.3389/fdgth.2022.821031) found no overall improvement in module completion in a self-guided intervention. Keep reminders optional and evaluate their usefulness here.
+- [Meta-analysis of progress monitoring](https://doi.org/10.1037/bul0000025) provides broader context for showing progress. The three-slot limit and seven-day window are product decisions. These studies do not establish clinical benefits for 3 Things.
+
+[Docs hub](../index.md) · [Earlier Android design decisions](../../design/DESIGN.md#android-today-decision-log)
