@@ -6,6 +6,10 @@ plugins {
   alias(libs.plugins.secrets)
 }
 
+ksp {
+  arg("room.schemaLocation", file("schemas").absolutePath)
+}
+
 android {
   namespace = "com.example"
   compileSdk { version = release(36) { minorApiLevel = 1 } }

@@ -1,6 +1,7 @@
 package com.example.data
 
 import androidx.room.*
+import java.util.Date
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
@@ -41,10 +42,10 @@ interface TaskDao {
     @Query("SELECT * FROM tasks WHERE isFocus = 1")
     fun getFocusTasks(): Flow<List<Task>>
 
-    @Query("SELECT * FROM tasks WHERE isFocus = 0 AND isCompleted = 0 ORDER BY dateCreated DESC")
+    @Query("SELECT * FROM tasks WHERE isFocus = 0 AND isCompleted = 0 ORDER BY dateCreated DESC, id ASC")
     fun getBacklogTasks(): Flow<List<Task>>
 
-    @Query("SELECT * FROM tasks WHERE dateCompleted IS NOT NULL")
+    @Query("SELECT * FROM tasks WHERE isCompleted = 1 AND dateCompleted IS NOT NULL ORDER BY dateCompleted DESC, id DESC")
     fun getCompletedTasks(): Flow<List<Task>>
 
     @Query("UPDATE tasks SET isFocus = 1, focusSlot = :slot, targetDate = :date WHERE id = :id AND isFocus = 0 AND isCompleted = 0")
@@ -56,6 +57,20 @@ interface TaskDao {
         val slot = requestedSlot ?: (1..3).firstOrNull { it !in occupied } ?: return false
         if (slot !in 1..3 || slot in occupied) return false
         return assignInboxTask(id, date, slot) == 1
+    }
+
+    @Transaction
+    suspend fun replaceFromInbox(id: Int, snapshot: Task): Boolean {
+        val occupant = currentPriority(snapshot) ?: return false
+        if (occupant.isCompleted != snapshot.isCompleted) return false
+        val day = occupant.targetDate?.asciiDigits() ?: return false
+        val slot = occupant.focusSlot ?: return false
+        if (slot !in 1..3 || assignInboxTask(id, day, slot) != 1) return false
+        updateTask(occupant.copy(
+            isFocus = false, focusSlot = null,
+            targetDate = if (occupant.isCompleted) occupant.targetDate else null,
+        ))
+        return true
     }
 
     @Transaction
@@ -103,14 +118,19 @@ interface TaskDao {
     suspend fun setCompleted(snapshot: Task, completed: Boolean): Boolean {
         val current = currentPriority(snapshot) ?: return false
         if (current.isCompleted == completed) return false
-        updateTask(current.copy(isCompleted = completed, dateCompleted = if (completed) System.currentTimeMillis() else null))
+        val now = if (completed) Date() else null
+        updateTask(current.copy(
+            isCompleted = completed,
+            dateCompleted = now?.time,
+            completedDay = now?.let { plannerDateFormat().format(it) },
+        ))
         return true
     }
 
     @Transaction
     suspend fun moveToInbox(snapshot: Task): Boolean {
         val task = currentPriority(snapshot) ?: return false
-        updateTask(task.copy(isFocus = false, focusSlot = null, targetDate = null, isCompleted = false, dateCompleted = null))
+        updateTask(task.copy(isFocus = false, focusSlot = null, targetDate = null, isCompleted = false, dateCompleted = null, completedDay = null))
         return true
     }
 
@@ -121,7 +141,7 @@ interface TaskDao {
         if (task.isFocus || task.isCompleted || getFocusTasksByDateNow(day).any { it.focusSlot == snapshot.focusSlot }) return
         updateTask(task.copy(
             isFocus = true, focusSlot = snapshot.focusSlot, targetDate = snapshot.targetDate,
-            isCompleted = snapshot.isCompleted, dateCompleted = snapshot.dateCompleted,
+            isCompleted = snapshot.isCompleted, dateCompleted = snapshot.dateCompleted, completedDay = snapshot.completedDay,
         ))
     }
 
@@ -132,11 +152,25 @@ interface TaskDao {
         }
     }
 
+    @Query("UPDATE tasks SET deadline = :deadline WHERE id = :id")
+    suspend fun setDeadline(id: Int, deadline: String?)
+
+    @Insert
+    suspend fun insertInboxTasks(tasks: List<Task>)
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertTask(task: Task)
 
     @Update
     suspend fun updateTask(task: Task)
+
+    @Transaction
+    suspend fun deleteFromInbox(id: Int): Task? {
+        val task = findTask(id) ?: return null
+        if (task.isFocus || task.isCompleted) return null
+        deleteTask(task)
+        return task
+    }
 
     @Delete
     suspend fun deleteTask(task: Task)

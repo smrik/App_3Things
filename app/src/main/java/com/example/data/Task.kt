@@ -14,5 +14,7 @@ data class Task(
     val dateCompleted: Long? = null,
     val targetDate: String? = null, // YYYY-MM-DD
     val notes: String? = null,
-    val subtasks: String = "[]" // JSON array of subtasks
+    val subtasks: String = "[]", // JSON array of subtasks
+    val deadline: String? = null, // Optional calendar day, independent of targetDate
+    val completedDay: String? = null, // Local date at the time of completion
 )
