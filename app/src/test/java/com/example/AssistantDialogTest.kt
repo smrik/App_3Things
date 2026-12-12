@@ -60,6 +60,23 @@ class AssistantDialogTest {
         ui.runOnIdle { assertTrue(closed) }
     }
 
+    @Test fun ownerPilotShowsBothDetailsAndWaitsForExplicitConnection() {
+        val submitted = mutableListOf<Pair<Boolean, Boolean>>()
+        ui.setContent {
+            MyApplicationTheme {
+                AssistantDialog(PhoneState(), { _, steps, notes -> submitted.add(steps to notes) },
+                    {}, {}, {}, includeDetails = true)
+            }
+        }
+        ui.onNodeWithText("Include saved steps").assertIsOn()
+        ui.onNodeWithText("Include notes").assertIsOn()
+        ui.onNodeWithTag("assistant_invite").performTextReplacement(invite)
+        ui.onNodeWithText("Notes include links", substring = true).performScrollTo().assertIsDisplayed()
+        ui.runOnIdle { assertTrue(submitted.isEmpty()) }
+        ui.onNodeWithText("Connect").performClick()
+        ui.runOnIdle { assertEquals(listOf(true to true), submitted) }
+    }
+
     @Test fun sharingChoicesAreIndependentAndApplyOnlyToTheCurrentInvitation() {
         val submitted = mutableListOf<Pair<Boolean, Boolean>>()
         ui.setContent {

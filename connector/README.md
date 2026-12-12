@@ -8,7 +8,7 @@ The standard connector uses its own task database. The Android app’s local tas
 
 ## Private phone pilot
 
-Phone mode shares task titles, plans, deadlines and completion status from Inbox, planned days and History. The person can include saved steps or notes when connecting. It offers `list_phone_tasks`, `get_phone_task` and `propose_steps` for open tasks. The person reviews each draft on the phone before saving. This pilot has no configured external service and has not been verified in ChatGPT.
+Phone mode shares task titles, plans, deadlines and completion status from Inbox, planned days and History. The owner’s Pilot 1.2 starts with saved steps and notes selected. Review both before connecting. Notes may include links or text shared from other apps. It offers `list_phone_tasks`, `get_phone_task` and `propose_steps` for open tasks. The person reviews each draft on the phone before saving. This pilot has no configured external service and has not been verified in ChatGPT.
 
 Use a dedicated HTTPS origin with the proxy setup below. Phone mode has separate OAuth grants and a separate database at `~/.three-things/phone.sqlite3`. Run the server from the connector directory. Use a second terminal for the invitation.
 

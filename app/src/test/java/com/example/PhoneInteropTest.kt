@@ -56,14 +56,15 @@ class PhoneInteropTest {
                 Response.Builder().request(request).protocol(Protocol.HTTP_1_1)
                     .code(reply.getInt("status")).message("ASGI").body(reply.getString("body").toResponseBody()).build()
             }.build()
-            val task = Task(9, "Finally deal with those emails", notes = "Never shared", isFocus = true,
-                focusSlot = 2, targetDate = localDay(), subtasks = """["✓ Private step"]""")
+            val task = Task(9, "Finally deal with those emails",
+                notes = "https://example.org/thread?id=42&view=recent\nShared text from Mail\nCheck the project update.",
+                isFocus = true, focusSlot = 2, targetDate = localDay(), subtasks = """["✓ Open mail"]""")
             val phone = PhoneAssistant(folder.root, HttpPhoneApi(client)) {
                 listOf(task, Task(10, "Inbox", deadline = "2032-01-03"),
                     Task(11, "Finished", isCompleted = true, completedDay = localDay()))
             }
             runBlocking {
-                phone.connect(checkNotNull(input.readLine()), shareSteps = true)
+                phone.connect(checkNotNull(input.readLine()), shareSteps = true, shareNotes = true)
                 assertEquals(3, phone.state.value.sharedCount)
                 val id = exchange("\"suggest\"")
                 phone.refresh()

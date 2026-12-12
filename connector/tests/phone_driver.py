@@ -24,7 +24,10 @@ async def run():
                         assert not {"steps", "notes"}.intersection(task)
                         assert inbox["deadline"] == "2032-01-03" and finished["completed"]
                         details = await case.call(client, "get_phone_task", ref=task["ref"])
-                        assert details["notes"] is None and details["steps"] == ["✓ Private step"]
+                        assert details["notes"] == (
+                            "https://example.org/thread?id=42&view=recent\nShared text from Mail\nCheck the project update."
+                        )
+                        assert details["steps"] == ["✓ Open mail"]
                         assert task["title"] == "Finally deal with those emails" and task["slot"] == 2
                         draft = await case.propose(client, task, ["Open one unread email.", "Read its first line."])
                         print(draft["id"], flush=True)

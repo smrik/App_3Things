@@ -51,7 +51,7 @@ curl -fL 'https://huggingface.co/minishlab/potion-base-8M/resolve/bf8b056651a2c2
 
 **Pilot 1.1, 12 December.** All 87 host tests passed, including cancel and retry, saving edited suggestions and undoing deletion. An independent reviewer checked 16 renders at 320 dp in light and OLED dark. All eight Today renders matched the previous pilot byte for byte. The 14,768,494-byte pilot APK uses version code 2 and the same app ID and test key as Pilot 1.0. We verified its signature, alignment, backup setting and bundled model digest.
 
-**Pilot 1.2, 12 December.** Both local models now recognize “Finally deal with those emails” as clearing an email backlog. The first suggestion is “Open the most recent unread email.” The 14,801,346-byte APK has the same test key and application ID as Pilot 1.1, with version code 3. All 106 Android host tests passed, including the local [phone connector test](phone-assistant.md#local-test-results). The new connector stays off until the person chooses to pair it.
+**Pilot 1.2, 12 December.** Both local models now recognize “Finally deal with those emails” as clearing an email backlog. The first suggestion is “Open the most recent unread email.” The 14,801,346-byte APK has the same test key and application ID as Pilot 1.1, with version code 3. All 107 Android host tests passed, including the local [phone connector test](phone-assistant.md#local-test-results). The new connector stays off until the person chooses to pair it.
 
 Device checks remain open. The API 36 software emulator installed the debug app, then Android’s package service restarted during installation of the pilot and test APKs. We could not verify a launch or collect device timings. Repeat on a physical phone or a hardware-accelerated emulator before release.
 

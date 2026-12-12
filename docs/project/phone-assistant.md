@@ -4,7 +4,7 @@
 
 ## What you share
 
-Once you connect, the host and assistant can read your Inbox, planned days and completion history. This includes titles, priority positions, deadlines and completion dates. You can also choose **Include saved steps** and **Include notes** separately. Notes can contain links and text shared from other apps. Keep private details out of fields you choose to share. The connector has no access to your email account.
+Once you connect, the host and assistant can read your Inbox, planned days and completion history. This includes titles, priority positions, deadlines and completion dates. In the owner’s pilot, **Include saved steps** and **Include notes** start checked. You can turn either off before connecting. Both start off in the regular build. Notes include links and text shared from other apps. A link in the title is part of the title even if you hide notes. Keep private details out of fields you choose to share. The connector has no access to your email account.
 
 The assistant gets 25 tasks at a time with `list_phone_tasks`. It can ask for a task’s shared details with `get_phone_task`. Use `propose_steps` to draft one to three short steps for an open task. The phone allows one pending draft per task and up to three in total. Completed tasks are read-only. Only you can save a draft.
 
@@ -31,7 +31,7 @@ Tap **Disconnect** in **Inbox → Menu → ChatGPT**. If offline, sharing stops 
 
 ## Local test results
 
-On 12 December, 106 Android host tests and 28 connector tests passed. The Android client exchanged synthetic tasks with a local Python server. An authenticated MCP SDK client read the task, proposed sample steps and returned them to Android. The Android UI tests covered editing, approving, discarding and retaining existing checkmarks. Another test shared 31 sample tasks, including 24 Inbox items. Two titles were identical. The connector kept the tasks separate and handled a repeated proposal without creating a second draft.
+On 12 December, 107 Android host tests and 28 connector tests passed. The Android client exchanged synthetic tasks with a local Python server. The details test included a checked step, a sample URL and a multiline note. An authenticated MCP SDK client read the task, proposed sample steps and returned them to Android. The Android UI tests covered editing, approving, discarding and retaining existing checkmarks. Another test shared 31 sample tasks, including 24 Inbox items. Two titles were identical. The connector kept the tasks separate and handled a repeated proposal without creating a second draft.
 
 These tests used scripted steps. Live ChatGPT pairing, suggestion quality in a conversation and installation on a physical phone remain unverified. Run [the local checks](../getting-started.md#connector-prototype) before testing a host.
 

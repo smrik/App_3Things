@@ -21,6 +21,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.SecureFlagPolicy
+import com.example.BuildConfig
 import com.example.assistant.PhoneState
 import com.example.assistant.inviteOrigin
 import com.example.ui.components.ActionLabel
@@ -34,13 +35,15 @@ internal fun AssistantDialog(
     onRefresh: () -> Unit,
     onDisconnect: () -> Unit,
     onDismiss: () -> Unit,
+    includeDetails: Boolean = BuildConfig.BUILD_TYPE == "pilot",
 ) {
     val pending = state.disconnectPending
     val connected = state.origin != null
     // The one-time code belongs only to the open dialog. Drop it on submit, close or recreation.
     var invite by remember(state.origin, pending) { mutableStateOf("") }
-    var shareSteps by remember(state.origin, pending) { mutableStateOf(false) }
-    var shareNotes by remember(state.origin, pending) { mutableStateOf(false) }
+    // The owner trial starts with both requested fields. A new host still needs Connect.
+    var shareSteps by remember(state.origin, pending) { mutableStateOf(includeDetails) }
+    var shareNotes by remember(state.origin, pending) { mutableStateOf(includeDetails) }
     val parsed = remember(invite) { if (invite.isBlank()) null else inviteOrigin(invite.trim()) }
     val host = state.origin ?: parsed
     val colors = MaterialTheme.colorScheme
@@ -95,12 +98,14 @@ internal fun AssistantDialog(
                         Text("Disconnect to change sharing.", style = MaterialTheme.typography.bodyMedium)
                     }
                     else -> {
-                        Text("The host and ChatGPT can see titles, plans, deadlines and completion status for all tasks, including Inbox and History.",
+                        Text("The host and ChatGPT can see task titles, plans, deadlines and status, including Inbox and History.",
                             style = MaterialTheme.typography.bodyMedium)
                         Text("ChatGPT can only draft steps for open tasks.", style = MaterialTheme.typography.bodyMedium)
                         Column {
                             SharingOption("Include saved steps", shareSteps, !state.busy) { shareSteps = !shareSteps }
                             SharingOption("Include notes", shareNotes, !state.busy) { shareNotes = !shareNotes }
+                            if (shareNotes) Text("Notes include links and text shared from other apps.",
+                                style = MaterialTheme.typography.bodyMedium, color = colors.secondary)
                         }
                     }
                 }

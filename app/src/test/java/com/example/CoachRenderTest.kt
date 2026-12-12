@@ -66,6 +66,10 @@ class CoachRenderTest {
             ui.onNodeWithTag("assistant_invite").assertIsDisplayed()
             ui.onNodeWithTag("assistant_origin").assertDoesNotExist()
             ui.onNodeWithText("Connect").assertIsNotEnabled()
+            // Mirror the owner's selected sharing options in the debug renderer.
+            ui.onNodeWithText("Include saved steps").assertIsOff().performClick()
+            ui.onNodeWithText("Include notes").assertIsOff().performClick()
+            ui.onNodeWithText("Notes include links", substring = true).assertIsDisplayed()
             save("chatgpt-$theme", dialog = true)
             ui.onNodeWithText("Close").performClick()
 
