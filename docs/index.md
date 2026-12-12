@@ -47,6 +47,7 @@ Find the APK at `app/build/outputs/apk/debug/app-debug.apk`. Use a test device f
 
 | I want to… | Start here |
 | --- | --- |
+| Continue development | [Next change](../PLAN.md#next-change) · [Device and hosting checks](../PLAN.md#device-and-hosting-checks) |
 | Understand what to build | [Product specification](project/product.md) · [Roadmap and acceptance checks](../PLAN.md) |
 | Understand how it works | [Architecture](project/architecture.md) · [Assistant permissions](project/architecture.md#assistant-access) |
 | Run a test | [Android and MCP setup](getting-started.md) · [Phone layout checks](getting-started.md#review-the-board) |

@@ -8,7 +8,7 @@ Once you connect, the host and assistant can read your Inbox, planned days and c
 
 The assistant gets 25 tasks at a time with `list_phone_tasks`. It can ask for a task’s shared details with `get_phone_task`. Use `propose_steps` to draft one to three short steps for an open task. The phone allows one pending draft per task and up to three in total. Completed tasks are read-only. Only you can save a draft.
 
-The pilot shares up to 1,000 tasks and 2 MiB per refresh. It puts today first, then other planned tasks, Inbox and finished tasks. The connection screen reports skipped items. A task may be skipped if its title exceeds 500 characters, shared notes exceed 10,000 characters, it has more than 50 shared steps, a step exceeds 1,000 characters or a field has unsupported formatting.
+The pilot shares up to 1,000 tasks and 2 MiB per refresh. It puts today first, then other planned tasks, Inbox and finished tasks. The connection screen reports skipped items. A task may be skipped if its title exceeds 500 characters, shared notes exceed 10,000 characters, it has more than 50 shared steps, a step exceeds 1,000 characters or a field has unsupported formatting. The development build also skips unreadable step lists when step sharing is on.
 
 The host keeps the latest shared list for up to 24 hours after refresh. Each draft expires within 24 hours. An offline phone may have newer tasks than the host. A change to the title, position, day or saved steps invalidates an earlier draft. The phone checks the task again when you save. Disconnecting removes the active host copy when the request reaches the server. Information already seen in a chat follows that service’s retention rules.
 

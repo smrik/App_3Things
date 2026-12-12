@@ -119,6 +119,12 @@ A person should be able to try help on a first launch without a connection. A la
 
 A small pilot lets us spot lost tasks or confusing recovery before more people depend on the app. Use the [pilot plan](../project/product.md#pilot-and-scope) to review results before expanding.
 
+## After Pilot 1.2
+
+**12 December 2026 · Development branch.** Room handles the local task transactions. The removed repository only forwarded calls. The view model now uses the DAO directly. Slot selection, step decoding and draft comparisons each have one implementation. Keep the final comparison in the Room transaction even when the editor has already checked a draft. Revisit a separate data layer when sync needs to coordinate local and remote changes.
+
+**Proposed next feature.** The [next change](../../PLAN.md#next-change) lets the owner open a draft from the existing ChatGPT dialog. A count alone still leaves someone searching a long Inbox or browsing other days. Try title and location there first. Keep Today quiet and preserve phone approval. Reconsider the entry point if the owner still cannot find a proposal. Live ChatGPT pairing and a signed upgrade each need [separate evidence](../../PLAN.md#device-and-hosting-checks).
+
 ## Research behind the choices
 
 - [Task management for adults with ADHD](https://arxiv.org/abs/2603.17258) reports 22 interviews and a separate concept study with 20 participants. It informed the focus on returning after missed days and requesting help. Those design choices still need testing.

@@ -57,4 +57,4 @@ Ask what the person did next and what they would remove. A skipped day or a choi
 
 ## Review with the owner
 
-Check for missing tasks, duplicates, incorrect dates, unapproved writes or unexpected sharing. Reproduce and resolve any of these before expanding the pilot. Review whether suggested steps helped and whether the larger model earned its download. Use the [device checklist](offline-models.md#before-the-private-pilot) alongside this trial. The next group is 5–10 private testers after the owner review.
+Check for missing tasks, duplicates, incorrect dates, unapproved writes or unexpected sharing. Reproduce and resolve any of these before expanding the pilot. Review whether suggested steps helped and whether the larger model earned its download. Use the [device checklist](offline-models.md#before-the-private-pilot) alongside this trial. Follow [the invitation plan](../../PLAN.md#device-and-hosting-checks) before sharing a tester build. Pilot 1.2 preselects both private detail options for the owner.

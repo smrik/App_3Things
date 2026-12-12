@@ -37,13 +37,15 @@ The development build and pilot keep Today’s three zones unchanged. Tapping a 
 - **Show more steps** reveals the remaining suggestions for the same priority in that editor. Preserve edits and checkmarks. Save only on approval. Cancel leaves the task unchanged.
 - **More options** holds **Add steps** or **Edit steps**, deadline controls and actions to move or reorder a priority.
 
-Keep the task list, **+** and **Help me choose** directly in the single Inbox. **Help me choose** suggests up to three tasks for open slots. Only the person can approve the plan. **Menu** opens one dialog with **History**, **Reminders** and **On-device models**. Keep the theme switch on Today only.
+Keep the task list, **+** and **Help me choose** directly in the single Inbox. **Help me choose** suggests up to three tasks for open slots. Only the person can approve the plan. **Menu** groups **History**, **Reminders**, **On-device models** and the [ChatGPT connection](phone-assistant.md). Keep the theme switch on Today only.
 
 The development build includes a free [English title matcher](offline-models.md) and editable suggestions. It works offline without signing in. People can download a larger model and switch back to the starter at any time. Help me choose follows a visible ordering rule based on deadlines and task age.
 
 Manual planning always works. Ask before using any external assistant or enabling local personalization. See the [device and model checks](architecture.md#on-device-ai).
 
 ## Optional connections
+
+These are goals for the wider service. The [phone pilot](phone-assistant.md) only shares selected details and receives step suggestions. It cannot create or change a task remotely.
 
 | Connection | User promise |
 | --- | --- |
