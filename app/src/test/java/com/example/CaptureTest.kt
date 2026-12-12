@@ -56,6 +56,28 @@ class CaptureTest {
         }
     }
 
+    @Test fun repeatedNotesCountTowardsTheBatchLimitAndCanBeEditedBeforeSaving() {
+        val titles = (1..64).joinToString("\n") { "Task $it" }
+        val notes = "n".repeat(MAX_DRAFT_CHARS / 64)
+        ActivityScenario.launch(MainActivity::class.java).use {
+            ui.onNodeWithContentDescription("Quick capture").performClick()
+            input.performTextReplacement(titles)
+            val details = ui.onNodeWithTag("capture_notes")
+            details.performTextReplacement(notes)
+            ui.onNodeWithText("The notes are too long to copy to every task.", substring = true).assertExists()
+            add.assertIsNotEnabled()
+            details.performImeAction()
+            input.assertTextContains(titles)
+            details.assertTextContains(notes)
+            assertEquals(emptyList<Task>(), inbox())
+
+            details.performTextReplacement("Short note")
+            add.assertIsEnabled().performClick()
+            waitForInbox(64)
+            assertEquals(List(64) { "Short note" }, inbox().map { it.notes })
+        }
+    }
+
     @Test fun oversizedInputRejectsTheWholePasteAndPreservesTheCurrentDraft() {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             ui.onNodeWithContentDescription("Quick capture").performClick()

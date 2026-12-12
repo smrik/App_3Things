@@ -52,9 +52,13 @@ internal fun TaskComposer(
         title.lineSequence().map { it.trim() }.filter { it.isNotEmpty() }.toList()
     }
     val batch = titles.size > 1
+    // Each pasted title gets its own copy of the notes in Room.
+    val titleChars = remember(titles) { titles.sumOf { it.length.toLong() } }
+    val batchTooLarge = batch && titleChars + notes.trim().length.toLong() * titles.size > MAX_DRAFT_CHARS
+    val canSubmit = titles.isNotEmpty() && !submitted && !oversized && !batchTooLarge
 
     fun submit() {
-        if (submitted || oversized || titles.isEmpty()) return
+        if (!canSubmit) return
         val details = listOfNotNull(notes.trim().ifEmpty { null }, initialShare)
             .joinToString("\n\n").ifEmpty { null }
         onSave(titles.map { Task(title = it, notes = details, deadline = deadline) })
@@ -75,6 +79,8 @@ internal fun TaskComposer(
             ) {
                 if (oversized) {
                     Text("That text is too long. Edit the draft or paste a shorter selection.")
+                } else if (batchTooLarge) {
+                    Text("The notes are too long to copy to every task. Shorten them or split the list.")
                 }
                 if (status == CaptureState.Failed) {
                     Text("Couldn’t save. Check device storage and try again.")
@@ -102,7 +108,7 @@ internal fun TaskComposer(
                         if (!oversized) notes = it
                     },
                     label = { Text(if (batch) "Notes for all tasks (optional)" else "Notes (optional)") },
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().testTag("capture_notes"),
                     shape = TileShape,
                     maxLines = 3,
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
@@ -121,7 +127,7 @@ internal fun TaskComposer(
                 onClick = ::submit,
                 modifier = Modifier.testTag(if (slot == null) "backlog_add_button" else "confirm_focus_add"),
                 filled = true,
-                enabled = titles.isNotEmpty() && !submitted && !oversized,
+                enabled = canSubmit,
             )
         },
         dismissButton = { ActionLabel("Cancel", onDismiss, enabled = !submitted) },
