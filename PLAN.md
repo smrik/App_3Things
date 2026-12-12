@@ -1,6 +1,6 @@
 # 3 Things roadmap
 
-**Build now** · [Recover missed days](#next-change) · [Product specification](docs/project/product.md) · [Architecture](docs/project/architecture.md) · [Docs hub](docs/index.md)
+**Unreleased** · [Recovery and board safety](#missed-days) · [Next change](#next-change) · [Product specification](docs/project/product.md) · [Architecture](docs/project/architecture.md) · [Docs hub](docs/index.md)
 
 Work in small changes with a visible result and a test. The phases give the intended order. A checked release needs its own [verification](docs/project/workflow.md#ship).
 
@@ -10,15 +10,23 @@ Work in small changes with a visible result and a test. The phases give the inte
 
 The separate MCP prototype proves a task workflow against its own database. Shared phone tasks, public assistant access and bundled AI remain planned work.
 
-## Next change
+## Missed days
 
-**Return unfinished priorities from all missed days to the one Inbox.** Replace the manual yesterday prompt. Keep Room v3 for this change. See [the data rules](docs/project/architecture.md#offline-changes-first).
+**Implemented in the development build.** Open priorities from every past day return to the one Inbox. No manual rollover prompt is required. The database remains at Room v3. See [the data rules](docs/project/architecture.md#offline-changes-first).
 
-1. Add a failing test with two missed days, an existing Inbox task, a completed priority, one task for today and one for tomorrow.
+Use the [cold launch test](app/src/test/java/com/example/ColdStartRecoveryTest.kt), [Room tests](app/src/test/java/com/example/MissedPrioritiesTest.kt) and [board tests](app/src/test/java/com/example/TonalPlannerTest.kt) to check these cases before a release.
+
+1. Start with two missed days, an existing Inbox task, a completed priority, one task for today and one for tomorrow.
 2. Recover each missed open task in one transaction at startup, resume or a local day change. Clear the schedule only. Keep the same IDs, notes, subtasks and creation times.
 3. Reopen twice on the same day and browse other dates. Confirm each recovered task appears once, past completions remain visible and today and tomorrow are unchanged.
 4. Cross midnight. The previous day’s unfinished priority now returns to Inbox once. Tomorrow’s task stays assigned to its date, which is now today.
 5. Test time-zone changes and date keys from different locales. Verify no review prompt or automatic assignment to today. Run the [Android checks](docs/getting-started.md#android).
+
+The development build also checks slot changes in a transaction. The widget and notification follow today while the board displays another date.
+
+## Next change
+
+Show progress against the number of priorities chosen. Review the empty and cleared states, then verify the counts on the board and in notifications. Keep all three slots available.
 
 ## Phase 1 — Offline Android
 

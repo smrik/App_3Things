@@ -2,17 +2,41 @@ package com.example.data
 
 import androidx.room.*
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
 
 @Dao
 interface TaskDao {
     @Query("SELECT * FROM tasks ORDER BY dateCreated DESC")
     fun getAllTasks(): Flow<List<Task>>
 
-    @Query("SELECT * FROM tasks WHERE isFocus = 1 AND targetDate = :date")
-    fun getFocusTasksByDate(date: String): Flow<List<Task>>
+    fun getFocusTasksByDate(date: String): Flow<List<Task>> =
+        getFocusTasks().map { tasks -> tasks.filter { it.isPlannedFor(date) } }
 
-    @Query("SELECT * FROM tasks WHERE isFocus = 1 AND targetDate = :date")
-    suspend fun getFocusTasksByDateNow(date: String): List<Task>
+    // Include legacy localized digits in slot checks without rewriting those rows.
+    @Query("SELECT * FROM tasks WHERE isFocus = 1 AND (targetDate = :date OR targetDate GLOB '*[^0-9-]*')")
+    suspend fun focusCandidates(date: String): List<Task>
+
+    suspend fun getFocusTasksByDateNow(date: String): List<Task> =
+        focusCandidates(date).filter { it.isPlannedFor(date) }
+
+    @Query("SELECT DISTINCT targetDate FROM tasks WHERE isFocus = 1 AND isCompleted = 0 AND targetDate IS NOT NULL")
+    suspend fun openPriorityDates(): List<String>
+
+    @Query("""
+        UPDATE tasks SET isFocus = 0, focusSlot = NULL, targetDate = NULL
+        WHERE isFocus = 1 AND isCompleted = 0 AND targetDate IN (:dates)
+    """)
+    suspend fun releaseOpenPriorities(dates: List<String>): Int
+
+    @Transaction
+    suspend fun recoverMissedPriorities(today: String): Int {
+        val missed = missedDates(openPriorityDates(), today)
+        // Older Android SQLite builds accept at most 999 bound parameters.
+        return missed.chunked(900).sumOf { releaseOpenPriorities(it) }
+    }
+
+    @Query("UPDATE tasks SET subtasks = :subtasks WHERE id = :id")
+    suspend fun updateSubtasks(id: Int, subtasks: String)
 
     @Query("SELECT * FROM tasks WHERE isFocus = 1")
     fun getFocusTasks(): Flow<List<Task>>
@@ -40,6 +64,72 @@ interface TaskDao {
         val available = getFocusTasksByDateNow(date).none { it.focusSlot == priority.focusSlot }
         insertTask(if (available) priority else priority.copy(isFocus = false, focusSlot = null, targetDate = null))
         return available
+    }
+
+    @Query("SELECT * FROM tasks WHERE id = :id")
+    suspend fun findTask(id: Int): Task?
+
+    // Compare the assignment inside the transaction. A delayed tap must never restore a
+    // priority that recovery or another action has already moved.
+    suspend fun currentPriority(snapshot: Task): Task? = findTask(snapshot.id)?.takeIf {
+        it.isFocus && it.targetDate == snapshot.targetDate && it.focusSlot == snapshot.focusSlot
+    }
+
+    @Transaction
+    suspend fun reorderPriority(snapshot: Task, destination: Int): Boolean {
+        val task = currentPriority(snapshot) ?: return false
+        val day = task.targetDate?.asciiDigits() ?: return false
+        val source = task.focusSlot ?: return false
+        if (destination !in 1..3 || source == destination) return false
+        val other = getFocusTasksByDateNow(day).firstOrNull { it.focusSlot == destination }
+        if (other != null) updateTask(other.copy(focusSlot = source))
+        updateTask(task.copy(focusSlot = destination))
+        return true
+    }
+
+    @Transaction
+    suspend fun movePriorityToDay(snapshot: Task, day: String) {
+        val task = currentPriority(snapshot) ?: return
+        val occupied = getFocusTasksByDateNow(day).mapNotNull { it.focusSlot }
+        val slot = (1..3).firstOrNull { it !in occupied }
+        updateTask(task.copy(
+            isFocus = slot != null,
+            focusSlot = slot,
+            targetDate = if (slot != null) day else null,
+        ))
+    }
+
+    @Transaction
+    suspend fun setCompleted(snapshot: Task, completed: Boolean): Boolean {
+        val current = currentPriority(snapshot) ?: return false
+        if (current.isCompleted == completed) return false
+        updateTask(current.copy(isCompleted = completed, dateCompleted = if (completed) System.currentTimeMillis() else null))
+        return true
+    }
+
+    @Transaction
+    suspend fun moveToInbox(snapshot: Task): Boolean {
+        val task = currentPriority(snapshot) ?: return false
+        updateTask(task.copy(isFocus = false, focusSlot = null, targetDate = null, isCompleted = false, dateCompleted = null))
+        return true
+    }
+
+    @Transaction
+    suspend fun restorePriority(snapshot: Task) {
+        val day = snapshot.targetDate?.asciiDigits() ?: return
+        val task = findTask(snapshot.id) ?: return
+        if (task.isFocus || task.isCompleted || getFocusTasksByDateNow(day).any { it.focusSlot == snapshot.focusSlot }) return
+        updateTask(task.copy(
+            isFocus = true, focusSlot = snapshot.focusSlot, targetDate = snapshot.targetDate,
+            isCompleted = snapshot.isCompleted, dateCompleted = snapshot.dateCompleted,
+        ))
+    }
+
+    @Transaction
+    suspend fun archiveCompleted(day: String) {
+        getFocusTasksByDateNow(day).filter { it.isCompleted }.forEach {
+            updateTask(it.copy(isFocus = false, focusSlot = null))
+        }
     }
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)

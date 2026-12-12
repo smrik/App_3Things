@@ -46,7 +46,9 @@ object AppNotifier {
             e.printStackTrace()
         }
         try {
-            updateWidget(context, focusTasks)
+            val manager = AppWidgetManager.getInstance(context)
+            val ids = manager.getAppWidgetIds(ComponentName(context, TaskWidgetProvider::class.java))
+            updateWidget(context, focusTasks, manager, ids)
         } catch (e: Exception) {
             e.printStackTrace()
         }
@@ -103,13 +105,10 @@ object AppNotifier {
         }
     }
 
-    private fun updateWidget(context: Context, focusTasks: List<Task>) {
+    internal fun updateWidget(
+        context: Context, focusTasks: List<Task>, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray,
+    ) {
         try {
-            val appWidgetManager = AppWidgetManager.getInstance(context) ?: return
-            val componentName = ComponentName(context, TaskWidgetProvider::class.java)
-            val appWidgetIds = appWidgetManager.getAppWidgetIds(componentName) ?: return
-            if (appWidgetIds.isEmpty()) return
-
             for (appWidgetId in appWidgetIds) {
                 val views = RemoteViews(context.packageName, R.layout.widget_layout)
 

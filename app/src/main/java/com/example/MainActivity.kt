@@ -27,7 +27,7 @@ class MainActivity : ComponentActivity() {
         ActivityResultContracts.RequestPermission()
     ) { isGranted: Boolean ->
         if (isGranted) {
-            AppNotifier.updateNotificationAndWidget(this, viewModel.dailyPriorities.value.tasks)
+            AppNotifier.updateNotificationAndWidget(this, viewModel.todayTasks.value)
         }
     }
 

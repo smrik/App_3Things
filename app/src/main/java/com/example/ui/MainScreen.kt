@@ -35,6 +35,7 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.data.Task
+import com.example.data.localDay
 import com.example.ui.components.*
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
@@ -44,7 +45,6 @@ import java.util.Locale
 fun MainScreen(viewModel: TaskViewModel, dark: Boolean, onToggleTheme: () -> Unit, modifier: Modifier = Modifier) {
     val (date, focusTasks) = viewModel.dailyPriorities.collectAsStateWithLifecycle().value
     val inbox by viewModel.backlogTasks.collectAsStateWithLifecycle()
-    val yesterday by viewModel.yesterdayIncompleteTasks.collectAsStateWithLifecycle()
     val generating by viewModel.generatingTasks.collectAsStateWithLifecycle()
     val today = currentLocalDate(viewModel)
     val days = remember(viewModel, today, Locale.getDefault()) { viewModel.getCalendarDays() }
@@ -123,14 +123,6 @@ fun MainScreen(viewModel: TaskViewModel, dark: Boolean, onToggleTheme: () -> Uni
         val viewport = Modifier.fillMaxSize().padding(insets)
         if (inboxOpen) {
             Column(viewport.padding(horizontal = 16.dp, vertical = 12.dp)) {
-                if (choosingSlot == null && yesterday.isNotEmpty()) {
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Text("Unfinished from yesterday · ${yesterday.size}", Modifier.weight(1f),
-                            style = MaterialTheme.typography.bodyMedium)
-                        ActionLabel("Roll over", viewModel::rolloverYesterdayTasks)
-                        IconAction(Mark.Close, "Dismiss yesterday banner", viewModel::dismissRollover)
-                    }
-                }
                 FullInbox(inbox, choosingSlot, focusTasks.size < 3, onPromote = { task ->
                     val slot = choosingSlot
                     scope.launch {
@@ -191,11 +183,11 @@ fun MainScreen(viewModel: TaskViewModel, dark: Boolean, onToggleTheme: () -> Uni
 @Composable
 private fun currentLocalDate(viewModel: TaskViewModel): String {
     val context = LocalContext.current
-    var today by remember(viewModel) { mutableStateOf(viewModel.getCurrentDateString()) }
+    var today by remember(viewModel) { mutableStateOf(localDay()) }
     LifecycleResumeEffect(context, viewModel) {
         val receiver = object : BroadcastReceiver() {
             override fun onReceive(context: Context, intent: Intent) {
-                today = viewModel.getCurrentDateString()
+                today = viewModel.refreshLocalDate()
             }
         }
         val changes = IntentFilter(Intent.ACTION_DATE_CHANGED).apply {
@@ -203,7 +195,7 @@ private fun currentLocalDate(viewModel: TaskViewModel): String {
             addAction(Intent.ACTION_TIMEZONE_CHANGED)
         }
         ContextCompat.registerReceiver(context, receiver, changes, ContextCompat.RECEIVER_NOT_EXPORTED)
-        today = viewModel.getCurrentDateString()
+        today = viewModel.refreshLocalDate()
         onPauseOrDispose { context.unregisterReceiver(receiver) }
     }
     return today

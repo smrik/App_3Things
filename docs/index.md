@@ -11,7 +11,7 @@ search: false
 
 [Using 3 Things](using-3-things.md) · [Install or update](../README.md#install-or-update-with-obtainium) · [Run docs](writing.md#run-the-docs)
 
-**Current work · Build** — [Recover unfinished tasks after missed days](../PLAN.md#next-change). The [Android release](https://github.com/smrik/App_3Things/releases/tag/v1.0.12) uses a local database. The separate MCP prototype cannot read or change that database.
+**Development build** — [Unfinished tasks return to Inbox after missed days](../PLAN.md#missed-days). The [Android release](https://github.com/smrik/App_3Things/releases/tag/v1.0.12) uses a local database. The separate MCP prototype cannot read or change that database.
 
 ## How a task moves
 
@@ -24,11 +24,11 @@ flowchart TD
     Plan --> Done{"Completed?"}
     Done -->|Yes| Visible["Keep visible until cleared"]
     Visible --> Clear["Keep the completion record"]
-    Done -->|Past day, still open| Recover["Planned · Return to Inbox"]
+    Done -->|Past day, still open| Recover["Return to Inbox once"]
     Recover --> Inbox
 ```
 
-If the day is full, the task stays in Inbox. Clearing a completed priority frees its slot and keeps the record. Automatic recovery of unfinished work is planned.
+If the day is full, the task stays in Inbox. Clearing a completed priority frees its slot and keeps the record. Automatic recovery is available in the development build. The signed v1.0.12 release still uses [manual rollover](using-3-things.md#pick-up-yesterdays-work).
 
 [Read the full task rules](project/product.md#daily-planning) or [compare the current and planned data paths](project/architecture.md#what-runs-today).
 

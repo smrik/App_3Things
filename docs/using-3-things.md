@@ -35,4 +35,4 @@ When viewing another day’s priorities, tap the **Today** heading to jump back.
 1. Tap **INBOX**. Look for **Unfinished from yesterday**.
 2. Tap **Roll over** to fill today’s free slots and send the rest to Inbox. Tap **×** to leave yesterday’s tasks in place.
 
-This version checks only yesterday at startup. For an earlier day, select its date if it’s still visible and move unfinished priorities to Inbox yourself. [See the plan for automatic recovery](project/product.md#daily-planning).
+This version checks only yesterday at startup. For an earlier day, select its date if it’s still visible and move unfinished priorities to Inbox yourself. [The development build](../PLAN.md#missed-days) does this automatically for every past day. It leaves today’s slots open for your choices.
