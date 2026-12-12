@@ -42,9 +42,25 @@ This version checks only yesterday at startup. For an earlier day, select its da
 These features are available in the local Android build. The signed v1.0.12 release still works as described above.
 
 - **Choose one thing.** An empty day reads `0 PLANNED`. Finishing the only task shows `1 / 1 DONE`. Two other slots remain available.
-- **Paste a list.** Tap **+** and paste one title per line. Edit the list, then tap **Add** with the task count. Blank lines disappear. Repeated titles stay in the list. Notes and deadlines apply to the whole batch. If a paste is too large, split it into smaller lists.
+- **Paste a list.** Tap **+** and paste one title per line. Edit the list, then tap **Add** with the task count. Blank lines disappear. Repeated titles stay in the list. Notes and deadlines apply to the whole batch. If a paste is too large, shorten the shared notes or split the list into smaller batches.
 - **Share a link or text.** Choose **3 Things** from Android’s Share menu. Edit the title and tap **Add task**. The original stays in notes. Cancel to leave Inbox unchanged.
 - **Set a deadline.** Tap **Add deadline** during capture or open a task by its title. Moving a task to another day keeps its deadline. Tap **×** beside the due date to remove it.
 - **Change a full day.** In Inbox, tap the up arrow beside the task you want. Pick a priority to replace or tap **Cancel**. The displaced task returns to Inbox if open. Finished work stays in History.
 - **Find a completion.** Open **Inbox → History** and search by title. The weekly total starts on Monday. The seven-day view counts each day with at least one finished priority once, including today.
 - **Set a reminder.** Open **Inbox**, tap the bell, choose a local time and tap **Turn on**. Allow notifications if Android asks. Android may delay delivery. The reminder appears only for unfinished priorities. Snooze for 15 minutes when there’s time left today, or use the bell to turn reminders off.
+
+### Get help starting a task
+
+Open an unfinished priority by tapping its title. When the task has no steps yet, **Help me start** suggests one action. For “Book a dentist appointment”, it suggests finding the dentist’s phone number or booking page. **Break it down** suggests up to three new steps and skips exact repeats. Edit the wording, remove a step or add your own. Tap **Save steps** to accept the draft. **Cancel** leaves the task as it was.
+
+The model matches English titles to a small set of common tasks. It can miss what you mean, especially with vague titles. Use **Add steps** or **Edit steps** to write your own list. Existing steps and checkmarks stay in the draft.
+
+**Help me choose** appears in Inbox when there’s room on the selected day. It puts the earliest deadlines first, followed by the oldest tasks. Uncheck any suggestions you don’t want. Confirm the plan to fill empty slots or cancel to leave everything in Inbox.
+
+### Choose an offline model
+
+The included Potion 2M works immediately in airplane mode. It uses only the priority title. Notes, completion history and personal examples are outside the model’s input.
+
+For another option, open an unfinished priority and tap **On-device models → Download**. Android fetches Potion 8M from Hugging Face. Allow 30.3 MB of storage. After verification, tap **Use Potion 8M** to switch. **Use Potion 2M** switches back. **Remove Potion 8M** frees the space and leaves the starter available.
+
+Both models match titles on the phone. The larger one recognized a few more titles in our [sample check](project/offline-models.md). Both can make mistakes.

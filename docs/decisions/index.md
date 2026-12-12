@@ -98,7 +98,7 @@ A person should be able to try help on a first launch without a connection. A la
 | 43 | Put help beside relevant tasks and choices. Keep a general chat screen out of the planner. |
 | 44 | Target an initial APK under 200 MB including the model and runtime. |
 
-The model, runtime and download sizes are open. Compare [device measurements and quality](../project/architecture.md#on-device-ai) before choosing. If the starter cannot give useful answers within budget, revisit the trade-off openly.
+**12 December · Development build.** Bundle Potion 2M and offer Potion 8M on request. The small generative candidate produced unrelated actions on ordinary tasks. The selected models match a title to editable steps, which limits the scope of suggestions. [Compare the measurements](../project/offline-models.md) before the pilot. Keep the larger download optional. The model never learns from a person’s history.
 
 ## Rollout
 
@@ -108,6 +108,8 @@ The model, runtime and download sizes are open. Compare [device measurements and
 | 46 | Deliver small, verified Android updates through Obtainium. |
 | 47 | Start with the owner, then invite 5–10 private testers. |
 | 48 | Prioritize offline reliability, capture, history and local AI. Follow with sync, assistant access, calendar and web. |
+
+**12 December · Owner trial.** Give [3 Things Pilot](../project/private-pilot.md) its own Android app ID and local test signature so the owner can keep the signed planner and its tasks. Disable Android cloud backup for the trial. A signed upgrade still needs a separate check.
 
 A small pilot lets us spot lost tasks or confusing recovery before more people depend on the app. Use the [pilot plan](../project/product.md#pilot-and-scope) to review results before expanding.
 

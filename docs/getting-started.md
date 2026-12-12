@@ -30,6 +30,16 @@ adb shell am start -W -n com.aistudio.threethings.bkhvmz/com.example.MainActivit
 
 The board opens on Today. Debug and signed builds use the same package ID with different keys. If Android rejects an update, switch to a clean emulator. Uninstalling the signed app can erase its local tasks.
 
+## Build the owner trial
+
+After Android setup, use the local debug key to package the isolated trial.
+
+```sh
+./gradlew :app:assemblePilot
+```
+
+The result is `app/build/outputs/apk/pilot/app-pilot.apk`. Check the label **3 Things Pilot** and app ID `com.aistudio.threethings.bkhvmz.pilot`. The pilot has separate storage, disables Android cloud backup and works alongside the signed app. Keep the same local test key to update an existing pilot install. Use [the owner trial](project/private-pilot.md) to check the workflow. Only the release build goes through Obtainium.
+
 ## Review the board
 
 ```sh

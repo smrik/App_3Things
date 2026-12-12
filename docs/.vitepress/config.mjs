@@ -86,6 +86,7 @@ export default defineConfig({
         text: 'Product & design',
         items: [
           { text: 'Product specification', link: '/project/product' },
+          { text: 'Private pilot', link: '/project/private-pilot' },
           { text: 'Design system', link: '/design' },
           { text: 'Decision log', link: '/decisions/' },
           { text: 'Roadmap', link: '/roadmap' },
@@ -96,6 +97,7 @@ export default defineConfig({
         items: [
           { text: 'Install and run', link: '/getting-started' },
           { text: 'Architecture', link: '/project/architecture' },
+          { text: 'Offline models', link: '/project/offline-models' },
           { text: 'Project workflow', link: '/project/workflow' },
           { text: 'Writing docs', link: '/writing' },
         ],

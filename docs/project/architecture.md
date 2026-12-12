@@ -9,7 +9,7 @@ The phone and the MCP prototype have separate stores. The proposed service gives
 | Android v1.0.12 | Compose displays one selected day. The view model observes Room through the repository. | [MainScreen](../../app/src/main/java/com/example/ui/MainScreen.kt) → [TaskViewModel](../../app/src/main/java/com/example/ui/TaskViewModel.kt) → [TaskRepository](../../app/src/main/java/com/example/data/TaskRepository.kt) → [TaskDao](../../app/src/main/java/com/example/data/TaskDao.kt) |
 | Storage in v1.0.12 | Room v3 uses integer IDs. A task stores title, notes, JSON subtasks, creation and completion times, focus state, slot and planned date. There is no separate deadline. | [Task](../../app/src/main/java/com/example/data/Task.kt) · [AppDatabase](../../app/src/main/java/com/example/data/AppDatabase.kt) |
 | Today in v1.0.12 | The counter uses `X / 3`. Inbox offers a manual action for yesterday’s unfinished work. It fills free slots today before sending surplus to Inbox. The widget and notification receive the selected day’s tasks. | [Priority rows](../../app/src/main/java/com/example/ui/Priorities.kt) · [Notifications](../../app/src/main/java/com/example/AppNotifier.kt) |
-| Breakdown | With an API key, the existing Gemini client sends the title and notes to Google. A missing key or request failure can return an empty array. Android system backup is enabled separately. | [Gemini client](../../app/src/main/java/com/example/data/GeminiApi.kt) · [Manifest](../../app/src/main/AndroidManifest.xml) |
+| Breakdown in v1.0.12 | With an API key, this release could send the title and notes to Google. The development build uses local matching. Android system backup is enabled separately. | [Released Gemini client](https://github.com/smrik/App_3Things/blob/v1.0.12/app/src/main/java/com/example/data/GeminiApi.kt) · [Manifest](../../app/src/main/AndroidManifest.xml) |
 | Separate MCP prototype | Python serves desktop clients over stdio or remote clients over Streamable HTTP. SQLite stores tasks per owner. Desktop and hosted profiles are separate. | In a prototype checkout see `connector/three_things/` and `connector/tests/`. |
 
 ## Offline changes first
@@ -18,7 +18,7 @@ The phone and the MCP prototype have separate stores. The proposed service gives
 
 The [date helpers](../../app/src/main/java/com/example/data/PlannerDates.kt) generate Gregorian `YYYY-MM-DD` keys. They interpret legacy decimal digits for comparisons and skip malformed dates. They use UTC only to validate calendar dates and add a day. The device time zone determines today.
 
-The widget and notification follow today even while browsing. Reordering or moving a priority checks its saved slot inside a transaction. A delayed breakdown writes only the subtasks, so a response after midnight cannot restore a past assignment.
+The widget and notification follow today even while browsing. Reordering or moving a priority checks its saved slot inside a transaction. Saving an edited breakdown checks the original priority, title and prior steps in a transaction. A draft left open over midnight cannot restore a past assignment.
 
 **Upgrade a populated phone.** [Room](../../app/src/main/java/com/example/data/AppDatabase.kt) exports its schemas and migrates [v3](../../app/schemas/com.example.data.AppDatabase/3.json) to [v4](../../app/schemas/com.example.data.AppDatabase/4.json) without destructive fallback. The [upgrade test](../../app/src/test/java/com/example/TaskMigrationTest.kt) creates a populated v3 file, migrates it and reopens it after changing time zones. Keep the package ID and signing certificate stable for in-place upgrades.
 
@@ -39,7 +39,9 @@ The remaining proposals relate to sharing tasks across devices.
 
 ## On-device AI
 
-The first build with on-device AI should contain a small model and a compatible runtime. Target **under 200 MB for the whole initial APK**. No model or runtime has been selected. Test the smallest useful candidate before committing to a distribution format.
+The development build bundles Potion 2M. [LocalCoach](../../app/src/main/java/com/example/ai/LocalCoach.kt) loads one model on demand. A [Kotlin matcher](../../app/src/main/java/com/example/ai/TaskCoach.kt) uses the priority title to select a set of editable steps. [Help me choose](../../app/src/main/java/com/example/data/PlanSuggestions.kt) orders the Inbox by deadline and creation time. Both paths wait for approval before writing.
+
+The [evaluation record](offline-models.md) covers the optional model, privacy, licensing and test results. The goal remains **under 200 MB for the whole initial APK**. Before distribution, run the following checks.
 
 1. Check redistribution rights for the weights and runtime. Measure the signed APK, installed size, peak memory, response time and battery impact on real phones. Record Android version, device and languages tested.
 2. Start a fresh install in airplane mode. Ask for one first action and a short breakdown. Check relevance, invented details and whether a person can start immediately. A failure must preserve existing steps and leave manual editing available.

@@ -8,7 +8,7 @@ Work in small changes with a visible result and a test. The phases give the inte
 
 [Android v1.0.12](https://github.com/smrik/App_3Things/releases/tag/v1.0.12) has a working offline board. One card holds three rows. The selected day has a solid fill and today has an inset outline. The [archive test](app/src/test/java/com/example/ArchivePriorityTest.kt) covers completing and clearing a priority. The December 11 review covered both themes at 320 dp and 393 dp. See the [Today decision log](design/DESIGN.md#android-today-decision-log).
 
-The separate MCP prototype proves a task workflow against its own database. Shared phone tasks, public assistant access and bundled AI remain planned work.
+The separate MCP prototype proves a task workflow against its own database. Shared phone tasks and public assistant access remain planned work. The development build includes offline task help.
 
 ## Missed days
 
@@ -26,7 +26,7 @@ The development build also checks slot changes in a transaction. The widget and 
 
 ## Next change
 
-Run an in-place upgrade from v1.0.12 on a test phone before releasing the offline changes. Check notification delivery under battery restrictions, sharing from another app, large text, TalkBack and reduced motion. In parallel, measure a small model and runtime against the [offline AI checks](docs/project/architecture.md#on-device-ai).
+Run an in-place upgrade from v1.0.12 on a test phone before releasing the offline changes. Check notification delivery under battery restrictions, sharing from another app, large text, TalkBack and reduced motion. Measure offline model performance on real devices, then start the [private pilot](docs/project/product.md#pilot-and-scope).
 
 ## Phase 1 — Offline Android
 
@@ -43,12 +43,12 @@ Run an in-place upgrade from v1.0.12 on a test phone before releasing the offlin
 
 ## Phase 2 — Local AI and private pilot
 
-Start measuring model candidates while building the offline features. Include a working starter in the first release with on-device AI.
+**Local implementation ready for device testing.** The app includes Potion 2M, optional Potion 8M, editable first steps and breakdowns, and an Inbox plan for approval. See [measurements and remaining checks](docs/project/offline-models.md). The private pilot has not started.
 
 - [Test the model and runtime](docs/project/architecture.md#on-device-ai) against the full APK size target, redistribution terms and device limits. Record quality on realistic sample tasks.
 - On a fresh offline install, request one first step, edit a breakdown and decline a proposed plan. Verify that nothing changes without approval.
 - Test optional model download, interruption, switch, removal and upgrade. Keep the starter usable. No silent cloud fallback.
-- Run the [pilot](docs/project/product.md#pilot-and-scope) with the owner, then 5–10 people. Collect examples of confusing steps before widening access.
+- Run the [owner trial](docs/project/private-pilot.md), then invite 5–10 people. Collect examples of confusing steps before widening access.
 
 ## Phase 3 — Optional sync
 
@@ -58,7 +58,7 @@ Choose a managed EU service after checking the [budget and privacy decisions](do
 
 ## Phase 4 — Connect assistants
 
-Use the shared task service and [per-assistant permissions](docs/project/architecture.md#assistant-access). Provide connection controls on phone and web. Start with ChatGPT over authenticated HTTPS. Qualify Claude next, then a specific Gemini client separately from the existing in-app Gemini API.
+Use the shared task service and [per-assistant permissions](docs/project/architecture.md#assistant-access). Provide connection controls on phone and web. Start with ChatGPT over authenticated HTTPS. Qualify Claude next, then a specific Gemini client. The old in-app Gemini API has been removed from the development build.
 
 **Pass per client** when a person can sign in, allow access, add a task and see it once on the phone after a retry. Approve an edit, reject a second edit and test a stale revision. Check private fields, full-day handling, two accounts and revoked access. Document supported versions and limitations before advertising the connection.
 

@@ -35,7 +35,7 @@ Offer small actions where the person is already working. Keep the planner free o
 - **Break it down** drafts short, editable steps under the task. The person chooses what to keep.
 - **Help me choose** suggests up to three tasks on request. Only the person can approve the day’s plan.
 
-Bundle a small free model with the first release with on-device AI. It must work in airplane mode on first launch without sign-in or another download. Offer better models as optional downloads. Show size and compatibility, then let the person download, switch or remove a model. Keep the starter available.
+The development build includes a free [English title matcher](offline-models.md) and editable suggestions. It works offline without signing in. People can download a larger model and switch back to the starter at any time. Help me choose follows a visible ordering rule based on deadlines and task age.
 
 Manual planning always works. Ask before using any external assistant or enabling local personalization. See the [device and model checks](architecture.md#on-device-ai).
 
@@ -53,7 +53,7 @@ Qualify ChatGPT first, then Claude and a named Gemini client. See [assistant acc
 
 ## Pilot and scope
 
-Start on Android with the owner, then invite 5–10 private testers. Observe whether each person can capture a task, start one priority, return after missed days, find a completion and try offline help. Ask what got in the way. Use sample tasks for demonstrations.
+Start with the [Android owner trial](private-pilot.md), then invite 5–10 private testers. Observe whether each person can capture a task, start one priority, return after missed days, find a completion and try offline help. Ask what got in the way. Use sample tasks for demonstrations.
 
 The beta is free. Keep offline planning and local AI free. Paid sync or advanced integrations can follow beta. Exclude ads, data sales, fees to retrieve personal data and pressure to maintain activity. Web follows Android. Revisit iOS after the core experience works on both.
 

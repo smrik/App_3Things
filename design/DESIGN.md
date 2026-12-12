@@ -188,3 +188,11 @@ An empty slot is an option. A person who chose one priority and finished it has 
 Use one square-ended 12 × 2 dp tick per chosen task with 4 dp gaps. Fill from the left regardless of slot order. Count only occupied rows for the selected date. Clearing or replacing a completed task keeps its record in History. The progress notification follows the same rule for today.
 
 Keep History and the reminder bell in Inbox. Put deadlines in task details and on the Inbox row. Use `DUE TODAY` for the local day so people can recognize it even when planning a different date. Show a replacement choice only after a person tries to promote an Inbox task to a full day. Today keeps the same three zones, date outline, colors and motion.
+
+### 2026-12-12 · Offer help at the point of choice
+
+Keep Today’s three zones unchanged. Put **Help me choose** inside Inbox. Show the selected date, available places and the deadline ordering before approval. Label today’s deadlines consistently while browsing another day.
+
+An unfinished priority offers **Help me start** for one action and **Break it down** for three. Use one editor for suggestions and manual steps. Keep completed steps checked and let the person edit or cancel before saving. Keep the save controls reachable above the keyboard. Use 16 dp side insets, primary ink for enabled actions and secondary ink for explanations in both themes.
+
+Keep downloads separate from the task. **On-device models** shows the active choice, size and licenses. Downloading and activating are separate actions. Run `./gradlew :app:testDebugUnitTest --tests com.example.CoachRenderTest --rerun-tasks` to inspect the 320 dp previews in `app/build/outputs/previews/`.
