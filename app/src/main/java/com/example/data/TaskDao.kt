@@ -4,6 +4,8 @@ import androidx.room.*
 import java.util.Date
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import org.json.JSONArray
+import org.json.JSONException
 
 @Dao
 interface TaskDao {
@@ -39,6 +41,41 @@ interface TaskDao {
     @Query("UPDATE tasks SET subtasks = :subtasks WHERE id = :id")
     suspend fun updateSubtasks(id: Int, subtasks: String)
 
+    @Transaction
+    suspend fun saveSteps(snapshot: Task, steps: String): Boolean {
+        val current = currentPriority(snapshot) ?: return false
+        if (current.isCompleted || current.subtasks != snapshot.subtasks || current.title != snapshot.title) return false
+        updateSubtasks(snapshot.id, steps)
+        return true
+    }
+
+    @Transaction
+    suspend fun toggleSubtask(snapshot: Task, index: Int): Boolean {
+        val current = currentPriority(snapshot) ?: return false
+        if (snapshot.isCompleted || current.isCompleted || current.title != snapshot.title) return false
+        // Rapid taps can share a snapshot. Allow intervening ticks, but reject edits
+        // or reordered steps. Duplicate labels still refer to distinct positions.
+        val before: JSONArray
+        val latest: JSONArray
+        try {
+            before = JSONArray(snapshot.subtasks)
+            latest = JSONArray(current.subtasks)
+        } catch (_: JSONException) {
+            return false
+        }
+        if (before.length() != latest.length() || index !in 0 until latest.length()) return false
+        val checked = "✓ "
+        for (i in 0 until latest.length()) {
+            val original = before.opt(i) as? String ?: return false
+            val label = (latest.opt(i) as? String)?.removePrefix(checked) ?: return false
+            if (label.isBlank() || original.removePrefix(checked) != label) return false
+        }
+        val step = latest.getString(index)
+        latest.put(index, if (step.startsWith(checked)) step.removePrefix(checked) else checked + step)
+        updateSubtasks(snapshot.id, latest.toString())
+        return true
+    }
+
     @Query("SELECT * FROM tasks WHERE isFocus = 1")
     fun getFocusTasks(): Flow<List<Task>>
 
@@ -57,6 +94,19 @@ interface TaskDao {
         val slot = requestedSlot ?: (1..3).firstOrNull { it !in occupied } ?: return false
         if (slot !in 1..3 || slot in occupied) return false
         return assignInboxTask(id, date, slot) == 1
+    }
+
+    @Transaction
+    suspend fun applyPlan(day: String, tasks: List<Task>): Boolean {
+        if (!validPlanDay(day) || tasks.size !in 1..3 || tasks.distinctBy { it.id }.size != tasks.size) return false
+        val slots = freePrioritySlots(getFocusTasksByDateNow(day))
+        if (tasks.size > slots.size) return false
+        // Check the whole selection before assigning any row. A changed deadline can change the ranking.
+        if (tasks.any { it.isFocus || it.isCompleted || findTask(it.id) != it }) return false
+        tasks.forEachIndexed { index, task ->
+            check(assignInboxTask(task.id, day, slots[index]) == 1)
+        }
+        return true
     }
 
     @Transaction

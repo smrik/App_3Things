@@ -18,47 +18,60 @@ import com.example.ui.components.*
 import org.json.JSONArray
 import org.json.JSONException
 
+internal fun Task.readSteps(): List<String>? = try {
+    val array = JSONArray(subtasks)
+    List(array.length()) { array.getString(it) }
+} catch (_: JSONException) {
+    null
+}
+
+@Composable
+internal fun plannerDialogWidth() =
+    (LocalConfiguration.current.screenWidthDp.dp - 32.dp).coerceIn(1.dp, 560.dp)
+
 @Composable
 internal fun TaskDetails(
-    task: Task, generating: Boolean, onDismiss: () -> Unit, onBreakDown: () -> Unit,
-    onSubtask: (String) -> Unit, onUp: () -> Unit, onDown: () -> Unit, onTomorrow: () -> Unit, onInbox: () -> Unit,
+    task: Task, onDismiss: () -> Unit, onEdit: (StepMode) -> Unit, onModels: () -> Unit,
+    onSubtask: (Int) -> Unit, onUp: () -> Unit, onDown: () -> Unit, onTomorrow: () -> Unit, onInbox: () -> Unit,
     onClearCompleted: () -> Unit, onDeadline: (String?) -> Unit,
 ) {
-    val subtasks = remember(task.subtasks) {
-        try {
-            val array = JSONArray(task.subtasks)
-            List(array.length()) { array.getString(it) }
-        } catch (_: JSONException) { emptyList() }
-    }
+    val subtasks = remember(task.subtasks) { task.readSteps() }
     val slot = requireNotNull(task.focusSlot)
-    val dialogWidth = (LocalConfiguration.current.screenWidthDp.dp - 48.dp).coerceIn(1.dp, 560.dp)
     AlertDialog(
-        modifier = Modifier.width(dialogWidth),
+        modifier = Modifier.width(plannerDialogWidth()),
         properties = DialogProperties(usePlatformDefaultWidth = false),
         onDismissRequest = onDismiss, shape = TileShape, containerColor = MaterialTheme.colorScheme.surface,
+        textContentColor = MaterialTheme.colorScheme.onSurface,
         title = { MicroLabel("PRIORITY 0$slot") },
         text = {
             Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
                 Text(task.title, style = MaterialTheme.typography.titleLarge)
                 if (!task.notes.isNullOrBlank()) {
                     Spacer(Modifier.height(8.dp))
-                    Text(task.notes, style = MaterialTheme.typography.bodyMedium)
+                    Text(task.notes, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.secondary)
                 }
                 Spacer(Modifier.height(12.dp))
                 DeadlineControl(task.deadline, onDeadline)
-                if (generating) LinearProgressIndicator(Modifier.fillMaxWidth())
-                else if (subtasks.isEmpty() && !task.isCompleted) DetailAction("Break down", onBreakDown)
-                subtasks.forEach { subtask ->
+                if (subtasks == null) {
+                    Text("Saved steps could not be read.", style = MaterialTheme.typography.bodyMedium)
+                }
+                subtasks.orEmpty().forEachIndexed { index, subtask ->
                     val checked = subtask.startsWith("✓ ")
                     Row(
                         Modifier.fillMaxWidth().semantics { toggleableState = ToggleableState(checked) }
-                            .pressAction(role = Role.Checkbox) { onSubtask(subtask) }.padding(vertical = 8.dp),
+                            .pressAction(enabled = !task.isCompleted, role = Role.Checkbox) { onSubtask(index) }.padding(vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         TaskCheck(checked)
                         Spacer(Modifier.width(10.dp))
                         Text(subtask.removePrefix("✓ "), style = MaterialTheme.typography.bodyMedium)
                     }
+                }
+                if (!task.isCompleted && subtasks != null) {
+                    if (subtasks.isEmpty()) DetailAction("Help me start", { onEdit(StepMode.Start) })
+                    DetailAction("Break it down", { onEdit(StepMode.Breakdown) })
+                    DetailAction(if (subtasks.isEmpty()) "Add steps" else "Edit steps", { onEdit(StepMode.Manual) })
+                    DetailAction("On-device models", onModels)
                 }
                 HorizontalDivider(Modifier.padding(vertical = 8.dp), color = MaterialTheme.colorScheme.outlineVariant)
                 if (task.isCompleted) DetailAction("Clear completed", onClearCompleted, Modifier.testTag("archive_button"))
@@ -83,6 +96,7 @@ internal fun InboxDetails(task: Task, onDismiss: () -> Unit, onDeadline: (String
     AlertDialog(
         shape = TileShape,
         containerColor = MaterialTheme.colorScheme.surface,
+        textContentColor = MaterialTheme.colorScheme.onSurface,
         onDismissRequest = onDismiss,
         title = { MicroLabel("INBOX") },
         text = {
@@ -91,7 +105,7 @@ internal fun InboxDetails(task: Task, onDismiss: () -> Unit, onDeadline: (String
                 Text(task.title, style = MaterialTheme.typography.titleLarge)
                 if (!task.notes.isNullOrBlank()) {
                     androidx.compose.foundation.text.selection.SelectionContainer {
-                        Text(task.notes, style = MaterialTheme.typography.bodyMedium)
+                        Text(task.notes, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.secondary)
                     }
                 }
                 DeadlineControl(task.deadline, onDeadline)
@@ -108,6 +122,7 @@ internal fun ReplacePriority(
     AlertDialog(
         shape = TileShape,
         containerColor = MaterialTheme.colorScheme.surface,
+        textContentColor = MaterialTheme.colorScheme.onSurface,
         onDismissRequest = onDismiss,
         title = { Text("Which priority should “${task.title}” replace?", maxLines = 3,
             overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) },

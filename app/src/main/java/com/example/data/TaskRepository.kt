@@ -13,9 +13,12 @@ class TaskRepository(private val taskDao: TaskDao) {
 
     suspend fun recoverMissedPriorities(today: String) = taskDao.recoverMissedPriorities(today)
 
-    suspend fun updateSubtasks(id: Int, subtasks: String) = taskDao.updateSubtasks(id, subtasks)
+    suspend fun saveSteps(task: Task, steps: String) = taskDao.saveSteps(task, steps)
+    suspend fun toggleSubtask(task: Task, index: Int) = taskDao.toggleSubtask(task, index)
 
     suspend fun promoteFromInbox(id: Int, date: String, slot: Int?) = taskDao.promoteFromInbox(id, date, slot)
+
+    suspend fun applyPlan(day: String, tasks: List<Task>): Boolean = taskDao.applyPlan(day, tasks)
 
     suspend fun replaceFromInbox(id: Int, occupant: Task) = taskDao.replaceFromInbox(id, occupant)
 

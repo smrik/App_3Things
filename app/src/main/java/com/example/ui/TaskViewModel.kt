@@ -1,8 +1,10 @@
 package com.example.ui
 
 import android.app.Application
+import android.widget.Toast
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.ai.LocalCoach
 import com.example.data.AppDatabase
 import com.example.data.Task
 import com.example.data.TaskRepository
@@ -22,8 +24,7 @@ class TaskViewModel(application: Application) : AndroidViewModel(application) {
     val backlogTasks: StateFlow<List<Task>>
     val completedTasks: StateFlow<List<Task>>
 
-    private val _generatingTasks = MutableStateFlow<Set<Int>>(emptySet())
-    val generatingTasks: StateFlow<Set<Int>> = _generatingTasks.asStateFlow()
+    internal val coach by lazy { LocalCoach(application) }
 
     private val today = MutableStateFlow(localDay())
     private val selectedDate = MutableStateFlow(today.value)
@@ -204,39 +205,23 @@ class TaskViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun breakDownTask(task: Task) {
-        viewModelScope.launch {
-            _generatingTasks.value += task.id
-            val subtasksJson = com.example.data.GeminiApi.breakDownTask(task.title, task.notes)
-            // A response can arrive after midnight, when recovery has already moved this task.
-            if (subtasksJson != "[]") repository.updateSubtasks(task.id, subtasksJson)
-            _generatingTasks.value -= task.id
-        }
+    internal suspend fun applyPlan(day: String, tasks: List<Task>): Boolean =
+        day == dailyPriorities.value.date && repository.applyPlan(day, tasks)
+
+    internal suspend fun saveSteps(task: Task, steps: List<String>): Boolean {
+        if (steps.any { it.removePrefix("✓ ").isBlank() }) return false
+        return repository.saveSteps(task, org.json.JSONArray(steps).toString())
     }
 
-    fun toggleSubtask(task: Task, subtaskText: String) {
+    fun toggleSubtask(task: Task, index: Int) {
         viewModelScope.launch {
-            try {
-                // Subtasks stored as JSON string with completed state prefix or array
-                // If it starts with [DONE], toggle it
-                val array = org.json.JSONArray(task.subtasks)
-                val newArray = org.json.JSONArray()
-                for (i in 0 until array.length()) {
-                    val item = array.getString(i)
-                    if (item == subtaskText) {
-                        if (item.startsWith("✓ ")) {
-                            newArray.put(item.removePrefix("✓ "))
-                        } else {
-                            newArray.put("✓ $item")
-                        }
-                    } else {
-                        newArray.put(item)
-                    }
-                }
-                repository.updateSubtasks(task.id, newArray.toString())
-            } catch (e: Exception) {
-                e.printStackTrace()
+            val message = try {
+                if (repository.toggleSubtask(task, index)) return@launch
+                "The task changed. Check the latest steps."
+            } catch (_: android.database.sqlite.SQLiteException) {
+                "Couldn’t save this step. Try again."
             }
+            Toast.makeText(getApplication<Application>(), message, Toast.LENGTH_SHORT).show()
         }
     }
 }

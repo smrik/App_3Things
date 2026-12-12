@@ -48,17 +48,19 @@ fun MainScreen(
 ) {
     val (date, focusTasks) = viewModel.dailyPriorities.collectAsStateWithLifecycle().value
     val inbox by viewModel.backlogTasks.collectAsStateWithLifecycle()
-    val generating by viewModel.generatingTasks.collectAsStateWithLifecycle()
     val today = currentLocalDate(viewModel)
     val days = remember(viewModel, today, Locale.getDefault()) { viewModel.getCalendarDays() }
 
     var inboxOpen by rememberSaveable { mutableStateOf(false) }
     var historyOpen by rememberSaveable { mutableStateOf(false) }
     var reminderOpen by rememberSaveable { mutableStateOf(false) }
+    var planDay by rememberSaveable { mutableStateOf<String?>(null) }
     var choosingSlot by rememberSaveable { mutableStateOf<Int?>(null) }
     var composeSlot by rememberSaveable { mutableStateOf<Int?>(null) }
     var composing by rememberSaveable { mutableStateOf(false) }
     var detailId by rememberSaveable { mutableStateOf<Int?>(null) }
+    var request by rememberSaveable { mutableStateOf<StepRequest?>(null) }
+    var models by rememberSaveable { mutableStateOf(false) }
     var replaceId by rememberSaveable { mutableStateOf<Int?>(null) }
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
@@ -66,7 +68,7 @@ fun MainScreen(
     val colors = MaterialTheme.colorScheme
 
     val capture by viewModel.capture.collectAsStateWithLifecycle()
-    val sharing = sharedText != null && !composing && !reminderOpen && detailId == null && replaceId == null
+    val sharing = sharedText != null && !composing && !reminderOpen && planDay == null && detailId == null && replaceId == null
     if (sharing || composing) {
         val slot = if (sharing) null else composeSlot
         fun closeCapture() {
@@ -90,7 +92,7 @@ fun MainScreen(
         }
     }
     // A widget or reminder tap must not discard an edit, or change its target day.
-    if (todayRequested && !composing && sharedText == null && !reminderOpen && detailId == null && replaceId == null) {
+    if (todayRequested && !composing && sharedText == null && !reminderOpen && planDay == null && detailId == null && replaceId == null) {
         LaunchedEffect(Unit) {
             viewModel.selectDate(today)
             historyOpen = false
@@ -169,6 +171,13 @@ fun MainScreen(
         val viewport = Modifier.fillMaxSize().padding(insets)
         if (inboxOpen) {
             Column(viewport.padding(horizontal = 16.dp, vertical = 12.dp)) {
+                if (choosingSlot == null && inbox.isNotEmpty() && focusTasks.size < 3) {
+                    Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically) {
+                        MicroLabel(if (date == today) "TODAY" else date)
+                        ActionLabel("Help me choose", { planDay = date }, Modifier.testTag("plan_open"))
+                    }
+                }
                 FullInbox(inbox, choosingSlot, today, onPromote = { task ->
                     val slot = choosingSlot
                     if (slot == null && focusTasks.size >= 3) {
@@ -211,14 +220,28 @@ fun MainScreen(
             }
         }
     }
+    planDay?.let { day ->
+        ChoosePlan(inbox, focusTasks, day, today, onDismiss = { planDay = null }) { proposed ->
+            viewModel.applyPlan(day, proposed).also { if (it) closeInbox() }
+        }
+    }
     if (reminderOpen) com.example.ReminderDialog { reminderOpen = false }
     if (inboxOpen) inbox.firstOrNull { it.id == detailId }?.let { task ->
         InboxDetails(task, { detailId = null }) { viewModel.setDeadline(task, it) }
     }
-    focusTasks.firstOrNull { it.id == detailId }?.let { task ->
+    val review = request
+    val current = focusTasks.firstOrNull { it.id == detailId }
+    if (models) {
+        ModelDialog(viewModel.coach.store) {
+            models = false
+            scope.launch { viewModel.coach.release() }
+        }
+    } else if (review != null) {
+        ReviewSteps(review.snapshot(), review.mode, viewModel.coach, { request = null }, viewModel::saveSteps)
+    } else if (!inboxOpen && current != null) {
+        val task = current
         TaskDetails(
-            task, task.id in generating, { detailId = null },
-            onBreakDown = { viewModel.breakDownTask(task) },
+            task, { detailId = null }, onEdit = { request = StepRequest(task, it) }, onModels = { models = true },
             onSubtask = { viewModel.toggleSubtask(task, it) },
             onUp = { viewModel.moveUp(task) }, onDown = { viewModel.moveDown(task) },
             onTomorrow = { detailId = null; viewModel.moveToNextDay(task) },
@@ -226,6 +249,9 @@ fun MainScreen(
             onDeadline = { viewModel.setDeadline(task, it) },
             onClearCompleted = { detailId = null; viewModel.archiveCompletedFocusTasks() },
         )
+    } else if (detailId != null && !inboxOpen) {
+        // Recovery or a date change removed the detail row. Release queued share and navigation intents.
+        LaunchedEffect(detailId) { detailId = null }
     }
 }
 

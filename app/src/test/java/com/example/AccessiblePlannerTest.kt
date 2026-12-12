@@ -37,8 +37,8 @@ class AccessiblePlannerTest {
                     }
                     if (showDetails) {
                         TaskDetails(
-                            task, generating = false, onDismiss = { showDetails = false },
-                            onBreakDown = {}, onSubtask = {}, onUp = {}, onDown = {}, onTomorrow = {},
+                            task, onDismiss = { showDetails = false },
+                            onEdit = {}, onModels = {}, onSubtask = {}, onUp = {}, onDown = {}, onTomorrow = {},
                             onInbox = {}, onClearCompleted = {}, onDeadline = {},
                         )
                     }
