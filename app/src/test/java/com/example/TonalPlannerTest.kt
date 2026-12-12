@@ -88,15 +88,68 @@ class TonalPlannerTest {
         ui.onNodeWithTag("focus_slot_3").assertHeightIsEqualTo(56.dp)
         val checkbox = ui.onNodeWithTag("complete_checkbox_3")
         checkbox.assertHeightIsEqualTo(18.dp).assertWidthIsEqualTo(18.dp).performClick()
-        waitForText("1 / 3 DONE")
+        waitForText("1 / 1 DONE")
         checkbox.assertIsOn()
         ui.onNodeWithTag("archive_button").assertDoesNotExist()
         ui.onNodeWithTag("focus_slot_3").performClick()
         ui.onNodeWithText("Include timeline").assertIsDisplayed()
         ui.onNodeWithTag("archive_button").performClick()
-        waitForText("0 / 3 DONE")
+        waitForText("0 PLANNED")
         waitForText("INBOX · 0")
         ui.onNodeWithTag("empty_slot_3").assertExists()
+    }
+
+    @Test
+    fun progressFollowsTheChosenWorkEvenWithGapsAndClearedCompletions() {
+        val dao = AppDatabase.getDatabase(ui.activity).taskDao()
+        val date = com.example.data.localDay()
+        fun ticks(count: Int) = ui.onAllNodesWithTag("progress_tick").assertCountEquals(count)
+        waitForText("0 PLANNED")
+        ticks(0)
+        runBlocking(Dispatchers.IO) {
+            for (slot in listOf(1, 3)) {
+                dao.insertTask(Task(title = "Task $slot", isFocus = true, focusSlot = slot, targetDate = date))
+            }
+        }
+        waitForText("0 / 2 DONE")
+        ticks(2)
+        ui.onNodeWithTag("complete_checkbox_3").performClick()
+        waitForText("1 / 2 DONE")
+        ui.onNodeWithTag("complete_checkbox_1").performClick()
+        waitForText("2 / 2 DONE")
+        ui.onNodeWithTag("complete_checkbox_1").performClick()
+        waitForText("1 / 2 DONE")
+        ui.onNodeWithTag("focus_slot_3").performClick()
+        ui.onNodeWithTag("archive_button").performScrollTo().performClick()
+        waitForText("0 / 1 DONE")
+        ticks(1)
+        ui.onNodeWithTag("complete_checkbox_1").performClick()
+        waitForText("1 / 1 DONE")
+        ui.onNodeWithTag("empty_slot_2").assertExists()
+        ui.onNodeWithTag("empty_slot_3").assertExists()
+    }
+
+    @Test
+    fun undoOnTodayCorrectsCompletionHistoryAndRestoresMovedTasks() {
+        val dao = AppDatabase.getDatabase(ui.activity).taskDao()
+        val date = com.example.data.localDay()
+        val sample = Task(id = 3, title = "Buy cereal", isFocus = true, focusSlot = 2,
+            deadline = "2030-01-01", targetDate = date)
+        runBlocking(Dispatchers.IO) { dao.insertTask(sample) }
+        waitForText("0 / 1 DONE")
+        ui.onNodeWithTag("complete_checkbox_2").performClick()
+        waitForText("1 / 1 DONE")
+        waitForText("Undo")
+        ui.onNodeWithText("Undo").performClick()
+        waitForText("0 / 1 DONE")
+        assertTrue(runBlocking(Dispatchers.IO) { dao.getCompletedTasks().first().isEmpty() })
+        ui.onNodeWithTag("focus_slot_2").performClick()
+        ui.onNodeWithTag("demote_task_2").performScrollTo().performClick()
+        waitForText("INBOX · 1")
+        waitForText("Moved \"Buy cereal\" to Inbox")
+        ui.onNodeWithText("Undo").performClick()
+        waitForText("0 / 1 DONE")
+        assertEquals(sample, runBlocking(Dispatchers.IO) { dao.findTask(sample.id) })
     }
 
     @Test
@@ -106,24 +159,24 @@ class TonalPlannerTest {
         runBlocking(Dispatchers.IO) {
             dao.insertTask(Task(title = "Completed today", isCompleted = true, isFocus = true, focusSlot = 2, targetDate = today))
         }
-        waitForText("1 / 3 DONE")
+        waitForText("1 / 1 DONE")
         val tabs = ui.onAllNodes(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab))
         val otherDay = tabs.fetchSemanticsNodes()
             .first { it.config[SemanticsProperties.ContentDescription].single() != today }
             .config[SemanticsProperties.ContentDescription].single()
         ui.onNodeWithContentDescription(otherDay).performClick()
         ui.onNodeWithContentDescription(otherDay).assertIsSelected()
-        waitForText("0 / 3 DONE")
+        waitForText("0 PLANNED")
         ui.onNodeWithTag("empty_slot_2").assertExists()
         ui.onNodeWithText("Today").performClick()
-        waitForText("1 / 3 DONE")
+        waitForText("1 / 1 DONE")
         ui.onNodeWithContentDescription(today).assertIsSelected()
 
         ui.onNodeWithTag("weekly_ribbon").performTouchInput { swipeLeft() }
-        waitForText("0 / 3 DONE")
+        waitForText("0 PLANNED")
         ui.onAllNodes(hasStateDescription("Today")).assertCountEquals(0)
         ui.onNodeWithText("Today").performClick()
-        waitForText("1 / 3 DONE")
+        waitForText("1 / 1 DONE")
         ui.onNode(hasContentDescription(today) and hasStateDescription("Today")).assertIsSelected()
     }
 

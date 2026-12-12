@@ -27,7 +27,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.*
-import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -42,7 +41,11 @@ import kotlinx.coroutines.launch
 import java.util.Locale
 
 @Composable
-fun MainScreen(viewModel: TaskViewModel, dark: Boolean, onToggleTheme: () -> Unit, modifier: Modifier = Modifier) {
+fun MainScreen(
+    viewModel: TaskViewModel, dark: Boolean, onToggleTheme: () -> Unit, modifier: Modifier = Modifier,
+    todayRequested: Boolean = false, onTodayShown: () -> Unit = {},
+    sharedText: String? = null, onShareConsumed: () -> Unit = {},
+) {
     val (date, focusTasks) = viewModel.dailyPriorities.collectAsStateWithLifecycle().value
     val inbox by viewModel.backlogTasks.collectAsStateWithLifecycle()
     val generating by viewModel.generatingTasks.collectAsStateWithLifecycle()
@@ -50,14 +53,57 @@ fun MainScreen(viewModel: TaskViewModel, dark: Boolean, onToggleTheme: () -> Uni
     val days = remember(viewModel, today, Locale.getDefault()) { viewModel.getCalendarDays() }
 
     var inboxOpen by rememberSaveable { mutableStateOf(false) }
+    var historyOpen by rememberSaveable { mutableStateOf(false) }
+    var reminderOpen by rememberSaveable { mutableStateOf(false) }
     var choosingSlot by rememberSaveable { mutableStateOf<Int?>(null) }
     var composeSlot by rememberSaveable { mutableStateOf<Int?>(null) }
     var composing by rememberSaveable { mutableStateOf(false) }
     var detailId by rememberSaveable { mutableStateOf<Int?>(null) }
+    var replaceId by rememberSaveable { mutableStateOf<Int?>(null) }
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val haptic = LocalHapticFeedback.current
     val colors = MaterialTheme.colorScheme
+
+    val capture by viewModel.capture.collectAsStateWithLifecycle()
+    val sharing = sharedText != null && !composing && !reminderOpen && detailId == null && replaceId == null
+    if (sharing || composing) {
+        val slot = if (sharing) null else composeSlot
+        fun closeCapture() {
+            if (sharing) onShareConsumed() else composing = false
+            viewModel.resetCapture()
+        }
+        TaskComposer(
+            status = capture, slot = slot, initialShare = if (sharing) sharedText else null,
+            onDismiss = ::closeCapture, onSave = { viewModel.saveCapture(it, slot) },
+        )
+        LaunchedEffect(capture) {
+            if (capture == CaptureState.Saved || capture == CaptureState.Queued) {
+                val queued = capture == CaptureState.Queued
+                closeCapture()
+                if (slot != null) {
+                    choosingSlot = null
+                    inboxOpen = queued
+                    if (inboxOpen) scope.launch { snackbar.showSnackbar("Priority $slot was filled. Saved to inbox.") }
+                }
+            }
+        }
+    }
+    // A widget or reminder tap must not discard an edit, or change its target day.
+    if (todayRequested && !composing && sharedText == null && !reminderOpen && detailId == null && replaceId == null) {
+        LaunchedEffect(Unit) {
+            viewModel.selectDate(today)
+            historyOpen = false
+            inboxOpen = false
+            choosingSlot = null
+            onTodayShown()
+        }
+    }
+    if (historyOpen) {
+        val completed by viewModel.completedTasks.collectAsStateWithLifecycle()
+        HistoryScreen(completed, today, { historyOpen = false }, modifier)
+        return
+    }
 
     fun openComposer(slot: Int? = null) {
         composeSlot = slot
@@ -69,9 +115,9 @@ fun MainScreen(viewModel: TaskViewModel, dark: Boolean, onToggleTheme: () -> Uni
     }
     BackHandler(enabled = inboxOpen && !composing) { closeInbox() }
     LaunchedEffect(viewModel) {
-        viewModel.undoMessageEvent.collectLatest { message ->
-            val result = snackbar.showSnackbar(message, actionLabel = "Undo", duration = SnackbarDuration.Short)
-            if (result == SnackbarResult.ActionPerformed) viewModel.undoLastAction()
+        viewModel.undoMessageEvent.collectLatest { action ->
+            val result = snackbar.showSnackbar(action.message, actionLabel = "Undo", duration = SnackbarDuration.Short)
+            if (result == SnackbarResult.ActionPerformed) viewModel.undo(action)
         }
     }
 
@@ -83,6 +129,7 @@ fun MainScreen(viewModel: TaskViewModel, dark: Boolean, onToggleTheme: () -> Uni
                 days = days, date = date, today = today, onSelect = viewModel::selectDate,
                 inboxTitle = if (!inboxOpen) null else if (choosingSlot == null) "Inbox" else "Choose from inbox",
                 dark = dark, onToggleTheme = onToggleTheme,
+                onHistory = { historyOpen = true }, onReminder = { reminderOpen = true },
             )
         },
         bottomBar = {
@@ -107,13 +154,12 @@ fun MainScreen(viewModel: TaskViewModel, dark: Boolean, onToggleTheme: () -> Uni
         },
         snackbarHost = {
             SnackbarHost(snackbar) { data ->
-                if (inboxOpen) {
-                    Surface(color = colors.inverseSurface, contentColor = colors.inverseOnSurface, shape = TileShape) {
-                        Row(Modifier.padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Text(data.visuals.message, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-                            data.visuals.actionLabel?.let { label ->
-                                Text(label, Modifier.pressAction(onClick = data::performAction).padding(10.dp))
-                            }
+                Surface(color = colors.inverseSurface, contentColor = colors.inverseOnSurface, shape = TileShape) {
+                    Row(Modifier.padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text(data.visuals.message, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium,
+                            maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        data.visuals.actionLabel?.let { label ->
+                            Text(label, Modifier.pressAction(onClick = data::performAction).padding(10.dp))
                         }
                     }
                 }
@@ -123,8 +169,12 @@ fun MainScreen(viewModel: TaskViewModel, dark: Boolean, onToggleTheme: () -> Uni
         val viewport = Modifier.fillMaxSize().padding(insets)
         if (inboxOpen) {
             Column(viewport.padding(horizontal = 16.dp, vertical = 12.dp)) {
-                FullInbox(inbox, choosingSlot, focusTasks.size < 3, onPromote = { task ->
+                FullInbox(inbox, choosingSlot, today, onPromote = { task ->
                     val slot = choosingSlot
+                    if (slot == null && focusTasks.size >= 3) {
+                        replaceId = task.id
+                        return@FullInbox
+                    }
                     scope.launch {
                         if (viewModel.promoteTask(task, slot)) {
                             if (slot != null) closeInbox()
@@ -133,7 +183,7 @@ fun MainScreen(viewModel: TaskViewModel, dark: Boolean, onToggleTheme: () -> Uni
                             snackbar.showSnackbar("This task or priority is no longer available")
                         }
                     }
-                }, onDelete = viewModel::deleteTask)
+                }, onDelete = viewModel::deleteTask, onOpen = { detailId = it.id })
             }
         } else {
             Column(viewport.verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, top = 24.dp)) {
@@ -152,20 +202,18 @@ fun MainScreen(viewModel: TaskViewModel, dark: Boolean, onToggleTheme: () -> Uni
             }
         }
     }
-    if (composing) {
-        TaskComposer(slot = composeSlot, onDismiss = { composing = false }) { title, notes ->
-            val slot = composeSlot
-            composing = false
-            if (slot == null) viewModel.addTaskToBacklog(title, notes)
-            else scope.launch {
-                val assigned = viewModel.addPriorityAtSlot(slot, title, notes)
-                closeInbox()
-                if (!assigned) {
-                    inboxOpen = true
-                    snackbar.showSnackbar("Priority $slot was filled. Saved to inbox.")
-                }
+    inbox.firstOrNull { it.id == replaceId }?.let { task ->
+        ReplacePriority(task, focusTasks, { replaceId = null }) { occupant ->
+            replaceId = null
+            scope.launch {
+                if (viewModel.replacePriority(task, occupant)) closeInbox()
+                else snackbar.showSnackbar("This task or priority is no longer available")
             }
         }
+    }
+    if (reminderOpen) com.example.ReminderDialog { reminderOpen = false }
+    if (inboxOpen) inbox.firstOrNull { it.id == detailId }?.let { task ->
+        InboxDetails(task, { detailId = null }) { viewModel.setDeadline(task, it) }
     }
     focusTasks.firstOrNull { it.id == detailId }?.let { task ->
         TaskDetails(
@@ -175,6 +223,7 @@ fun MainScreen(viewModel: TaskViewModel, dark: Boolean, onToggleTheme: () -> Uni
             onUp = { viewModel.moveUp(task) }, onDown = { viewModel.moveDown(task) },
             onTomorrow = { detailId = null; viewModel.moveToNextDay(task) },
             onInbox = { detailId = null; viewModel.demoteTask(task) },
+            onDeadline = { viewModel.setDeadline(task, it) },
             onClearCompleted = { detailId = null; viewModel.archiveCompletedFocusTasks() },
         )
     }
@@ -205,6 +254,7 @@ private fun currentLocalDate(viewModel: TaskViewModel): String {
 private fun PlannerTopRail(
     days: List<DayState>, date: String, today: String, onSelect: (String) -> Unit,
     inboxTitle: String?, dark: Boolean, onToggleTheme: () -> Unit,
+    onHistory: () -> Unit, onReminder: () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
     val todayIndex = days.indexOfFirst { it.dateString == today }
@@ -214,6 +264,9 @@ private fun PlannerTopRail(
         rememberPagerState(initialPage = visibleIndex / 7) { days.size / 7 }
     }
     val scope = rememberCoroutineScope()
+    LaunchedEffect(visibleIndex) {
+        if (pager.settledPage != visibleIndex / 7) pager.scrollToPage(visibleIndex / 7)
+    }
     val latestIndex by rememberUpdatedState(visibleIndex)
     LaunchedEffect(pager, pager.settledPage) {
         if (selectedIndex < 0) {
@@ -242,6 +295,10 @@ private fun PlannerTopRail(
             if (inboxTitle == null) {
                 MicroLabel(days[visibleIndex].caption)
                 Spacer(Modifier.width(12.dp))
+            } else if (inboxTitle == "Inbox") {
+                ActionLabel("History", onHistory)
+                IconAction(Mark.Bell, "Reminders", onReminder)
+                Spacer(Modifier.width(8.dp))
             }
             Box(
                 Modifier.size(28.dp).semantics {
@@ -291,7 +348,7 @@ private fun PlannerTopRail(
 }
 
 @Composable
-private fun FullInbox(tasks: List<Task>, choosingSlot: Int?, canPromote: Boolean, onPromote: (Task) -> Unit, onDelete: (Task) -> Unit) {
+private fun FullInbox(tasks: List<Task>, choosingSlot: Int?, today: String, onPromote: (Task) -> Unit, onDelete: (Task) -> Unit, onOpen: (Task) -> Unit) {
     val colors = MaterialTheme.colorScheme
     if (tasks.isEmpty()) {
         Row(Modifier.fillMaxWidth().height(44.dp).testTag("empty_backlog_state"),
@@ -304,21 +361,21 @@ private fun FullInbox(tasks: List<Task>, choosingSlot: Int?, canPromote: Boolean
         itemsIndexed(tasks, key = { _, task -> task.id }) { index, task ->
             if (index > 0) HorizontalDivider(color = colors.outlineVariant)
             if (choosingSlot != null) {
-                Row(Modifier.fillMaxWidth().height(48.dp).testTag("backlog_item_row_${task.id}")
+                Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("backlog_item_row_${task.id}")
                     .pressAction(label = "Choose for priority $choosingSlot") { onPromote(task) }
                     .background(colors.surface).padding(horizontal = 16.dp),
                     verticalAlignment = Alignment.CenterVertically) {
-                    InboxTaskTitle(task)
+                    InboxTaskTitle(task, today)
                 }
             } else {
                 SwipeTask(onLeft = { onDelete(task) }, leftLabel = "Delete") {
                     Row(
-                        Modifier.fillMaxWidth().height(48.dp).background(colors.surface)
+                        Modifier.fillMaxWidth().heightIn(min = 48.dp).background(colors.surface)
                             .testTag("backlog_item_row_${task.id}").padding(start = 12.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        InboxTaskTitle(task, Modifier.weight(1f))
-                        if (canPromote) IconAction(Mark.ArrowUp, "Promote to focus", { onPromote(task) },
+                        InboxTaskTitle(task, today, Modifier.weight(1f).heightIn(min = 48.dp).pressAction { onOpen(task) })
+                        IconAction(Mark.ArrowUp, "Promote to focus", { onPromote(task) },
                             Modifier.testTag("promote_task_${task.id}"))
                         IconAction(Mark.Close, "Remove task", { onDelete(task) }, Modifier.testTag("delete_backlog_task_${task.id}"))
                     }
@@ -329,7 +386,9 @@ private fun FullInbox(tasks: List<Task>, choosingSlot: Int?, canPromote: Boolean
 }
 
 @Composable
-private fun InboxTaskTitle(task: Task, modifier: Modifier = Modifier) {
-    Text(task.title, modifier, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis,
-        textDecoration = if (task.isCompleted) TextDecoration.LineThrough else null)
+private fun InboxTaskTitle(task: Task, today: String, modifier: Modifier = Modifier) {
+    Column(modifier, verticalArrangement = Arrangement.Center) {
+        Text(task.title, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        task.deadline?.let { MicroLabel(if (it == today) "DUE TODAY" else "DUE $it", color = MaterialTheme.colorScheme.secondary) }
+    }
 }

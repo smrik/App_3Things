@@ -56,7 +56,7 @@ class ArchivePriorityTest {
         priority.assertIsDisplayed()
         compose.onNodeWithTag("complete_checkbox_1").performClick()
         compose.waitUntil(15_000) {
-            compose.onAllNodesWithText("1 / 3 DONE").fetchSemanticsNodes().isNotEmpty()
+            compose.onAllNodesWithText("1 / 1 DONE").fetchSemanticsNodes().isNotEmpty()
         }
         compose.onNodeWithTag("focus_slot_1").performClick()
         val clearCompleted = compose.onNodeWithTag("archive_button")

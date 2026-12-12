@@ -29,11 +29,10 @@ class TaskViewModel(application: Application) : AndroidViewModel(application) {
     private val selectedDate = MutableStateFlow(today.value)
     val todayTasks: StateFlow<List<Task>>
 
-    // Last deleted/completed task for Undo snackbars
-    private var lastActionTask: Task? = null
-    private var lastActionType: String? = null // "delete", "complete", "demote"
-    private val _undoMessageEvent = MutableSharedFlow<String>()
-    val undoMessageEvent: SharedFlow<String> = _undoMessageEvent.asSharedFlow()
+    private val _capture = MutableStateFlow(CaptureState.Ready)
+    internal val capture = _capture.asStateFlow()
+    private val _undoMessageEvent = MutableSharedFlow<UndoAction>()
+    internal val undoMessageEvent = _undoMessageEvent.asSharedFlow()
 
     init {
         val database = AppDatabase.getDatabase(application)
@@ -66,6 +65,9 @@ class TaskViewModel(application: Application) : AndroidViewModel(application) {
         }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
         viewModelScope.launch {
+            scheduledTasks.collect { com.example.Reminders.refresh(application) }
+        }
+        viewModelScope.launch {
             todayTasks.collect { tasks ->
                 com.example.AppNotifier.updateNotificationAndWidget(application, tasks)
             }
@@ -76,40 +78,58 @@ class TaskViewModel(application: Application) : AndroidViewModel(application) {
     fun refreshLocalDate(): String {
         val day = localDay()
         today.value = day
-        viewModelScope.launch { repository.recoverMissedPriorities(day) }
+        viewModelScope.launch {
+            repository.recoverMissedPriorities(day)
+            com.example.Reminders.refresh(getApplication())
+        }
         return day
     }
 
-    // Add a task to the Everything Else Backlog
-    fun addTaskToBacklog(title: String, notes: String? = null) {
-        if (title.isBlank()) return
+    // Hold the save across activity recreation. Consume the draft only after Room commits.
+    internal fun saveCapture(tasks: List<Task>, slot: Int?) {
+        if (_capture.value !in setOf(CaptureState.Ready, CaptureState.Failed)) return
+        val day = dailyPriorities.value.date
+        val created = System.currentTimeMillis()
+        val batch = tasks.filter { it.title.isNotBlank() }.map {
+            Task(title = it.title.trim(), notes = it.notes, deadline = it.deadline, dateCreated = created)
+        }
+        if (batch.isEmpty()) return
+        _capture.value = CaptureState.Saving
         viewModelScope.launch {
-            val task = Task(
-                title = title,
-                isFocus = false,
-                focusSlot = null,
-                notes = notes,
-                targetDate = null
-            )
-            repository.insert(task)
+            _capture.value = try {
+                if (slot == null) {
+                    repository.insertInboxTasks(batch)
+                    CaptureState.Saved
+                } else {
+                    val priority = batch.single().copy(isFocus = true, focusSlot = slot, targetDate = day)
+                    if (repository.insertPriorityOrQueue(priority)) CaptureState.Saved else CaptureState.Queued
+                }
+            } catch (_: android.database.sqlite.SQLiteException) {
+                CaptureState.Failed
+            }
         }
     }
 
-    suspend fun addPriorityAtSlot(slot: Int, title: String, notes: String?): Boolean {
-        require(slot in 1..3 && title.isNotBlank())
-        val task = Task(title = title, notes = notes, isFocus = true, focusSlot = slot, targetDate = dailyPriorities.value.date)
-        return repository.insertPriorityOrQueue(task)
+    internal fun resetCapture() {
+        if (_capture.value != CaptureState.Saving) _capture.value = CaptureState.Ready
+    }
+
+    fun setDeadline(task: Task, deadline: String?) {
+        viewModelScope.launch { repository.setDeadline(task.id, deadline) }
     }
 
     suspend fun promoteTask(task: Task, slot: Int? = null): Boolean =
         repository.promoteFromInbox(task.id, dailyPriorities.value.date, slot)
 
+    suspend fun replacePriority(task: Task, occupant: Task): Boolean =
+        occupant.isPlannedFor(dailyPriorities.value.date) && repository.replaceFromInbox(task.id, occupant)
+
     fun demoteTask(task: Task) {
         viewModelScope.launch {
             if (repository.moveToInbox(task)) {
-                lastActionTask = task
-                lastActionType = "demote"
-                _undoMessageEvent.emit("Moved \"${task.title}\" to Inbox")
+                _undoMessageEvent.emit(UndoAction("Moved \"${task.title}\" to Inbox") {
+                    repository.restorePriority(task)
+                })
             }
         }
     }
@@ -117,36 +137,24 @@ class TaskViewModel(application: Application) : AndroidViewModel(application) {
     fun toggleCompletion(task: Task) {
         viewModelScope.launch {
             if (repository.setCompleted(task, !task.isCompleted) && !task.isCompleted) {
-                lastActionTask = task
-                lastActionType = "complete"
-                _undoMessageEvent.emit("Completed \"${task.title}\"")
+                _undoMessageEvent.emit(UndoAction("Completed \"${task.title}\"") {
+                    repository.setCompleted(task, false)
+                })
             }
         }
     }
 
-    // Delete a task entirely
     fun deleteTask(task: Task) {
-        lastActionTask = task
-        lastActionType = "delete"
         viewModelScope.launch {
-            repository.delete(task)
-            _undoMessageEvent.emit("Deleted \"${task.title}\"")
+            val deleted = repository.deleteFromInbox(task.id) ?: return@launch
+            _undoMessageEvent.emit(UndoAction("Deleted \"${deleted.title}\"") {
+                repository.insert(deleted)
+            })
         }
     }
 
-    // Undo last action (delete, complete, or demote)
-    fun undoLastAction() {
-        val task = lastActionTask ?: return
-        val type = lastActionType ?: return
-        viewModelScope.launch {
-            when (type) {
-                "delete" -> repository.insert(task)
-                "complete" -> repository.setCompleted(task, false)
-                "demote" -> repository.restorePriority(task)
-            }
-            lastActionTask = null
-            lastActionType = null
-        }
+    internal fun undo(action: UndoAction) {
+        viewModelScope.launch { action.restore() }
     }
 
     fun archiveCompletedFocusTasks() {
@@ -241,3 +249,7 @@ data class DayState(
     val number: String,
     val caption: String,
 )
+
+internal enum class CaptureState { Ready, Saving, Saved, Queued, Failed }
+
+internal class UndoAction(val message: String, val restore: suspend () -> Unit)

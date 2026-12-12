@@ -35,6 +35,40 @@ class TodayRenderTest {
     @Test @Config(qualifiers = "en-rUS-w320dp-h568dp-port-mdpi")
     fun narrowPhone() = render("today-narrow")
 
+    @Test @Config(qualifiers = "en-rUS-w320dp-h568dp-port-mdpi")
+    fun inboxAndHistory() {
+        val db = AppDatabase.getDatabase(ui.activity)
+        val day = com.example.data.localDay()
+        runBlocking(Dispatchers.IO) {
+            db.clearAllTables()
+            val dao = db.taskDao()
+            dao.insertTask(Task(title = "Return library books", deadline = day))
+            dao.insertTask(Task(title = "Plan next week"))
+            dao.insertTask(Task(title = "Send the project brief", isCompleted = true,
+                dateCompleted = System.currentTimeMillis(), completedDay = day))
+        }
+        fun save(name: String) {
+            ui.mainClock.advanceTimeBy(400)
+            ui.runOnIdle {
+                val file = File("build/outputs/previews/$name.png")
+                file.parentFile?.mkdirs()
+                file.outputStream().use { boardBitmap().compress(Bitmap.CompressFormat.PNG, 100, it) }
+            }
+        }
+        ui.waitUntil(10000) { ui.onAllNodesWithText("INBOX · 2").fetchSemanticsNodes().isNotEmpty() }
+        ui.onNodeWithText("INBOX · 2").performClick()
+        for (theme in listOf("light", "oled")) {
+            if (theme == "oled") ui.onNodeWithContentDescription("Switch to dark mode").performClick()
+            ui.onNodeWithText("DUE TODAY").assertIsDisplayed()
+            save("inbox-$theme")
+            ui.onNodeWithText("History", ignoreCase = true).performClick()
+            ui.waitUntil(5000) { ui.onAllNodesWithText("Send the project brief").fetchSemanticsNodes().isNotEmpty() }
+            ui.onNodeWithText("1 active day").assertIsDisplayed()
+            save("history-$theme")
+            ui.onNodeWithText("INBOX").performClick()
+        }
+    }
+
     @Test fun activeInkAndFillChangeTogether() {
         val db = AppDatabase.getDatabase(ui.activity)
         val date = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).format(Date())
@@ -106,7 +140,7 @@ class TodayRenderTest {
                 dao.insertTask(Task(title = it))
             }
         }
-        ui.waitUntil(10000) { ui.onAllNodesWithText("1 / 3 DONE").fetchSemanticsNodes().isNotEmpty() }
+        ui.waitUntil(10000) { ui.onAllNodesWithText("1 / 2 DONE").fetchSemanticsNodes().isNotEmpty() }
         ui.onNodeWithText("Choose from inbox").assertIsDisplayed()
         val today = ui.onNode(hasContentDescription(date) and hasStateDescription("Today"))
         val visibleDates = ui.onAllNodes(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab))
@@ -124,13 +158,13 @@ class TodayRenderTest {
             checkOutlineAndSave("$name-$theme", today, other, todaySelected = true, dark = theme == "oled")
 
             other.performClick()
-            ui.waitUntil(5000) { ui.onAllNodesWithText("0 / 3 DONE").fetchSemanticsNodes().isNotEmpty() }
+            ui.waitUntil(5000) { ui.onAllNodesWithText("0 PLANNED").fetchSemanticsNodes().isNotEmpty() }
             today.assertIsNotSelected()
             other.assertIsSelected()
             ui.onAllNodes(hasStateDescription("Today")).assertCountEquals(1)
             checkOutlineAndSave("$name-$theme-browsing", today, other, todaySelected = false, dark = theme == "oled")
             today.performClick()
-            ui.waitUntil(5000) { ui.onAllNodesWithText("1 / 3 DONE").fetchSemanticsNodes().isNotEmpty() }
+            ui.waitUntil(5000) { ui.onAllNodesWithText("1 / 2 DONE").fetchSemanticsNodes().isNotEmpty() }
         }
     }
 
