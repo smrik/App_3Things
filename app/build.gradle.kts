@@ -51,6 +51,13 @@ android {
     debug {
       signingConfig = signingConfigs.getByName("debugConfig")
     }
+    // A standalone trial must never replace the signed planner or share its database.
+    create("pilot") {
+      applicationIdSuffix = ".pilot"
+      versionNameSuffix = "-pilot"
+      signingConfig = signingConfigs.getByName("debugConfig")
+      matchingFallbacks += listOf("release")
+    }
   }
   compileOptions {
     sourceCompatibility = JavaVersion.VERSION_11
