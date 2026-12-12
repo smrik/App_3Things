@@ -12,7 +12,7 @@ The separate MCP prototype proves a task workflow against its own database. Shar
 
 ## Missed days
 
-**Implemented in the development build.** Open priorities from every past day return to the one Inbox. No manual rollover prompt is required. The database remains at Room v3. See [the data rules](docs/project/architecture.md#offline-changes-first).
+**Implemented in the development build.** Open priorities from every past day return to the one Inbox. No manual rollover prompt is required. The Room v4 upgrade retains those assignments and adds deadlines and local completion dates. See [the data rules](docs/project/architecture.md#offline-changes-first).
 
 Use the [cold launch test](app/src/test/java/com/example/ColdStartRecoveryTest.kt), [Room tests](app/src/test/java/com/example/MissedPrioritiesTest.kt) and [board tests](app/src/test/java/com/example/TonalPlannerTest.kt) to check these cases before a release.
 
@@ -26,18 +26,20 @@ The development build also checks slot changes in a transaction. The widget and 
 
 ## Next change
 
-Show progress against the number of priorities chosen. Review the empty and cleared states, then verify the counts on the board and in notifications. Keep all three slots available.
+Run an in-place upgrade from v1.0.12 on a test phone before releasing the offline changes. Check notification delivery under battery restrictions, sharing from another app, large text, TalkBack and reduced motion. In parallel, measure a small model and runtime against the [offline AI checks](docs/project/architecture.md#on-device-ai).
 
 ## Phase 1 — Offline Android
 
+**Implemented locally.** [Try the new flows](docs/using-3-things.md#in-the-development-build). The tests below run on the host. A signed upgrade and physical device checks remain open.
+
 | Change | Acceptance check |
 | --- | --- |
-| Protect the board after recovery | Complete, clear, undo, reorder and replace priorities. Two rapid moves cannot claim the same slot. A fourth task stays in Inbox once. The widget and notification show today while the person browses another day. |
-| Count the chosen work | Complete one of one and two of two. Keep all three slots. Review the empty and cleared states before changing the counter. Check long titles, expanded subtasks, large text, both themes, rapid taps and disabled animations. |
-| Preserve data across upgrades | Capture v3 and test a migration with real-shaped sample rows before changing the schema. Move a planned day while keeping the deadline. Recover a missed task without losing its deadline. |
-| Capture from anywhere | Quick add, paste and Android Share show editable titles and preserve the original link or text. Check blank lines, duplicate delivery, cancellation and multiline input. Keep the day’s choices intact. |
-| Find finished work | Search by title, clear a completed slot and verify the dated record remains. Check the weekly summary, late-night completions and the rolling seven days. Three completed priorities on one day count as one active day. |
-| Check optional reminders | If enabled, test snooze, opt-out, denied permission, time-zone changes and clearing the last open task. A reminder opens the relevant day. |
+| [Protect the board after recovery](app/src/test/java/com/example/FullBoardTest.kt) | Complete, clear, undo, reorder and replace priorities. Two rapid moves cannot claim the same slot. A fourth task stays in Inbox once. The widget and notification show today while the person browses another day. |
+| [Count the chosen work](app/src/test/java/com/example/PriorityProgressTest.kt) | Complete one of one and two of two. Keep all three slots. Review the empty and cleared states before changing the counter. Check long titles, expanded subtasks, large text, both themes, rapid taps and disabled animations. |
+| [Preserve data across upgrades](app/src/test/java/com/example/TaskMigrationTest.kt) | Capture v3 and test a migration with real-shaped sample rows before changing the schema. Move a planned day while keeping the deadline. Recover a missed task without losing its deadline. |
+| [Capture from anywhere](app/src/test/java/com/example/CaptureTest.kt) | Quick add, paste and Android Share show editable titles and preserve the original link or text. Check blank lines, duplicate delivery, cancellation and multiline input. Keep the day’s choices intact. |
+| [Find finished work](app/src/test/java/com/example/HistoryScreenTest.kt) | Search by title, clear a completed slot and verify the dated record remains. Check the weekly summary, late-night completions and the rolling seven days. Three completed priorities on one day count as one active day. |
+| [Check optional reminders](app/src/test/java/com/example/ReminderTest.kt) | If enabled, test snooze, opt-out, denied permission, time-zone changes and clearing the last open task. A reminder opens the relevant day. |
 
 ## Phase 2 — Local AI and private pilot
 

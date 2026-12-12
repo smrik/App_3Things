@@ -35,7 +35,7 @@ One place to capture work removes a sorting decision. A missed day should leave 
 | 16 | Allow one to three chosen priorities. Count completed work against the number chosen. |
 | 17 | Give one small, concrete first action when someone asks for help starting. |
 
-Test the empty state, progress after clearing or replacing a priority, and recovery after a week away. Record the final counter and tick treatment in the [Today design record](../../design/DESIGN.md#android-today-decision-log).
+**12 December · Android implementation.** Keep three slots visible and count only chosen work. The [Today design record](../../design/DESIGN.md#android-today-decision-log) covers the empty label and progress ticks. The [offline data rules](../project/architecture.md#offline-changes-first) preserve deadlines across moves and capture the local completion date. History and optional reminders are available through Inbox, keeping the focus on Today’s three choices.
 
 ## Sync and data control
 

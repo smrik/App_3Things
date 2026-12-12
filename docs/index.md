@@ -11,16 +11,17 @@ search: false
 
 [Using 3 Things](using-3-things.md) · [Install or update](../README.md#install-or-update-with-obtainium) · [Run docs](writing.md#run-the-docs)
 
-**Development build** — [Unfinished tasks return to Inbox after missed days](../PLAN.md#missed-days). The [Android release](https://github.com/smrik/App_3Things/releases/tag/v1.0.12) uses a local database. The separate MCP prototype cannot read or change that database.
+**Development build** — [Try automatic recovery, deadlines, paste, Android Share, History and reminders](using-3-things.md#in-the-development-build). The [Android release](https://github.com/smrik/App_3Things/releases/tag/v1.0.12) uses a local database. The separate MCP prototype cannot read or change that database.
 
 ## How a task moves
 
 ```mermaid
 flowchart TD
-    Capture["Quick add"] --> Inbox["One Inbox"]
+    Capture["Quick add, paste or share"] --> Inbox["One Inbox"]
     Inbox --> Choose{"Free slot?"}
     Choose -->|Yes| Plan["Choose slot 1, 2 or 3"]
     Choose -->|No| Keep["Keep in Inbox"]
+    Keep -->|Choose a replacement| Plan
     Plan --> Done{"Completed?"}
     Done -->|Yes| Visible["Keep visible until cleared"]
     Visible --> Clear["Keep the completion record"]
@@ -28,7 +29,7 @@ flowchart TD
     Recover --> Inbox
 ```
 
-If the day is full, the task stays in Inbox. Clearing a completed priority frees its slot and keeps the record. Automatic recovery is available in the development build. The signed v1.0.12 release still uses [manual rollover](using-3-things.md#pick-up-yesterdays-work).
+On a full day, choose a priority to replace or leave the task in Inbox. Clearing a completed priority frees its slot and keeps the record. Automatic recovery is available in the development build. The signed v1.0.12 release still uses [manual rollover](using-3-things.md#pick-up-yesterdays-work).
 
 [Read the full task rules](project/product.md#daily-planning) or [compare the current and planned data paths](project/architecture.md#what-runs-today).
 

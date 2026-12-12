@@ -7,20 +7,28 @@ The phone and the MCP prototype have separate stores. The proposed service gives
 | Component | Current behavior | Implementation |
 | --- | --- | --- |
 | Android v1.0.12 | Compose displays one selected day. The view model observes Room through the repository. | [MainScreen](../../app/src/main/java/com/example/ui/MainScreen.kt) → [TaskViewModel](../../app/src/main/java/com/example/ui/TaskViewModel.kt) → [TaskRepository](../../app/src/main/java/com/example/data/TaskRepository.kt) → [TaskDao](../../app/src/main/java/com/example/data/TaskDao.kt) |
-| Storage | Room v3 uses integer IDs. A task stores title, notes, JSON subtasks, creation and completion times, focus state, slot and planned date. There is no separate deadline. | [Task](../../app/src/main/java/com/example/data/Task.kt) · [AppDatabase](../../app/src/main/java/com/example/data/AppDatabase.kt) |
+| Storage in v1.0.12 | Room v3 uses integer IDs. A task stores title, notes, JSON subtasks, creation and completion times, focus state, slot and planned date. There is no separate deadline. | [Task](../../app/src/main/java/com/example/data/Task.kt) · [AppDatabase](../../app/src/main/java/com/example/data/AppDatabase.kt) |
 | Today in v1.0.12 | The counter uses `X / 3`. Inbox offers a manual action for yesterday’s unfinished work. It fills free slots today before sending surplus to Inbox. The widget and notification receive the selected day’s tasks. | [Priority rows](../../app/src/main/java/com/example/ui/Priorities.kt) · [Notifications](../../app/src/main/java/com/example/AppNotifier.kt) |
 | Breakdown | With an API key, the existing Gemini client sends the title and notes to Google. A missing key or request failure can return an empty array. Android system backup is enabled separately. | [Gemini client](../../app/src/main/java/com/example/data/GeminiApi.kt) · [Manifest](../../app/src/main/AndroidManifest.xml) |
 | Separate MCP prototype | Python serves desktop clients over stdio or remote clients over Streamable HTTP. SQLite stores tasks per owner. Desktop and hosted profiles are separate. | In a prototype checkout see `connector/three_things/` and `connector/tests/`. |
 
 ## Offline changes first
 
-**Development build · Room v3.** At first resume, subsequent resumes and system date or time changes, [the board](../../app/src/main/java/com/example/ui/MainScreen.kt) refreshes the device’s local date. Browsing dates has no effect on recovery. One transaction selects valid past dates from open priorities. For the matching rows it sets `isFocus = false` and clears `focusSlot` and `targetDate`. All other fields stay intact. A second run sees no eligible rows.
+**Development build · Room v4.** At first resume, subsequent resumes and system date or time changes, [the board](../../app/src/main/java/com/example/ui/MainScreen.kt) refreshes the device’s local date. Browsing dates has no effect on recovery. One transaction selects valid past dates from open priorities. For the matching rows it sets `isFocus = false` and clears `focusSlot` and `targetDate`. All other fields stay intact. A second run sees no eligible rows.
 
 The [date helpers](../../app/src/main/java/com/example/data/PlannerDates.kt) generate Gregorian `YYYY-MM-DD` keys. They interpret legacy decimal digits for comparisons and skip malformed dates. They use UTC only to validate calendar dates and add a day. The device time zone determines today.
 
 The widget and notification follow today even while browsing. Reordering or moving a priority checks its saved slot inside a transaction. A delayed breakdown writes only the subtasks, so a response after midnight cannot restore a past assignment.
 
-**Protect existing installations.** Room currently allows a destructive fallback and has schema export disabled. Capture the v3 schema, replace the fallback with explicit migrations and test a populated v3 database before shipping a schema change. Verify IDs, notes, subtask states, assignments and completion times after upgrade. Keep the package ID and signing certificate stable.
+**Upgrade a populated phone.** [Room](../../app/src/main/java/com/example/data/AppDatabase.kt) exports its schemas and migrates [v3](../../app/schemas/com.example.data.AppDatabase/3.json) to [v4](../../app/schemas/com.example.data.AppDatabase/4.json) without destructive fallback. The [upgrade test](../../app/src/test/java/com/example/TaskMigrationTest.kt) creates a populated v3 file, migrates it and reopens it after changing time zones. Keep the package ID and signing certificate stable for in-place upgrades.
+
+- `deadline` is an optional calendar date. Rescheduling and recovery change the planned day independently.
+- `completedDay` records the local date when someone checks off a priority. Older rows have only timestamps, so migration uses the phone’s time zone at upgrade. A completion near midnight in another zone can appear a day earlier or later. [History](../../app/src/main/java/com/example/ui/HistoryModel.kt) groups by the saved date even after travel.
+- [Capture](../../app/src/main/java/com/example/ui/Capture.kt) waits for Room to save the reviewed tasks together. Shares preserve the original text in notes. Android saves drafts during activity recreation. To stay within the saved-state buffer, the editable text and pending share queue each have a 65,536 UTF-16 code unit limit. The app rejects an oversized paste or share with a warning and keeps the current draft.
+- A replacement checks both assignments inside a transaction. The old row retains its completion or returns to Inbox.
+- [Reminders](../../app/src/main/java/com/example/Reminders.kt) are off by default. Android schedules one inexact alarm for the next eligible day. Delivery checks permission and open work again. The receiver reschedules on reboot and local time changes.
+
+The remaining proposals relate to sharing tasks across devices.
 
 | Proposed data | Invariant |
 | --- | --- |

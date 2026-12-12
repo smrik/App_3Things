@@ -173,3 +173,18 @@ The date and capture controls stay in fixed rails so the three priorities have a
 **Today’s date.** A 1 dp muted-ink outline sits 2 dp inside the current local day’s tile. The outline stays on today when another date is selected. The solid fill follows the selection. TalkBack identifies today separately from the selected tab.
 
 **Review.** Two reviewers inspected both themes at 320 dp and 393 dp. Frame checks caught a previous day’s task briefly appearing under a newly selected date. The date, rows and completion count now come from the same state update. To see the calendar with today and a neighboring day selected, run `./gradlew :app:testDebugUnitTest --tests com.example.TodayRenderTest --rerun-tasks` and open the PNGs in `app/build/outputs/previews/`.
+
+### 2026-12-12 · Count chosen priorities
+
+An empty slot is an option. A person who chose one priority and finished it has finished their plan. The development build keeps the original three rows and changes the header.
+
+| Chosen | Completed | Label | Ticks |
+| --- | --- | --- | --- |
+| 0 | 0 | `0 PLANNED` | None |
+| 1 | 1 | `1 / 1 DONE` | One filled |
+| 2 | 1 | `1 / 2 DONE` | One filled, one empty |
+| 3 | 2 | `2 / 3 DONE` | Two filled, one empty |
+
+Use one square-ended 12 × 2 dp tick per chosen task with 4 dp gaps. Fill from the left regardless of slot order. Count only occupied rows for the selected date. Clearing or replacing a completed task keeps its record in History. The progress notification follows the same rule for today.
+
+Keep History and the reminder bell in Inbox. Put deadlines in task details and on the Inbox row. Use `DUE TODAY` for the local day so people can recognize it even when planning a different date. Show a replacement choice only after a person tries to promote an Inbox task to a full day. Today keeps the same three zones, date outline, colors and motion.

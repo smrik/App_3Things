@@ -1,6 +1,6 @@
 # Project workflow
 
-**Current stage · Build.** Verify [missed-day recovery](../../PLAN.md#missed-days) before release. See [the next change](../../PLAN.md#next-change) for upcoming work. Use [GitHub Issues](https://github.com/smrik/App_3Things/issues) to find related work and the [roadmap](../../PLAN.md) to check dependencies.
+**Current stage · Build.** Verify the [offline changes](../using-3-things.md#in-the-development-build) on a populated phone before release. See [the next change](../../PLAN.md#next-change) for upcoming work. Use [GitHub Issues](https://github.com/smrik/App_3Things/issues) to find related work and the [roadmap](../../PLAN.md) to check dependencies.
 
 ## Idea
 

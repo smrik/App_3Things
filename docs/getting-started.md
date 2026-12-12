@@ -36,7 +36,7 @@ The board opens on Today. Debug and signed builds use the same package ID with d
 ./gradlew :app:testDebugUnitTest --tests com.example.TodayRenderTest --rerun-tasks
 ```
 
-Open the PNGs in `app/build/outputs/previews/`. Check light and dark at 320 dp and 393 dp. Select a neighboring date. The fill should follow the selection and the thin outline should stay on today. Compare the three rows and rails with the [design record](../design/DESIGN.md#android-today-decision-log). Check long titles and large text on a device as well.
+Open the PNGs in `app/build/outputs/previews/`. Check light and dark at 320 dp and 393 dp. Select a neighboring date. The fill should follow the selection and the thin outline should stay on today. Compare the three rows and rails with the [design record](../design/DESIGN.md#android-today-decision-log). Check the Inbox and History previews at 320 dp. Test a long title with large text on a device as well. The [accessibility test](../app/src/test/java/com/example/AccessiblePlannerTest.kt) exercises a 150% font scale and scrolling through subtasks.
 
 ## Connector prototype
 
